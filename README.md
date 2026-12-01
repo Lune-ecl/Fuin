@@ -37,6 +37,13 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   (`src/lib/lexique.ts`, vocabulaire RP et mots courants) et kanjis de KANJIDIC2 ; les autres mots viennent
   de JMdict, en anglais. Les dictionnaires sont servis par le site (`public/kanji/`, © EDRDG, licence
   CC BY-SA 4.0, voir `public/kanji/LICENCE.txt`).
+  **Phrases entières** : une phrase japonaise (deux morceaux ou plus) est aussi traduite en français, et une
+  phrase française en japonais (avec sa lecture en rōmaji, un bouton « Voir le mot à mot » et les kanjis
+  proposés pour chaque mot). Cette traduction-là passe par MyMemory, un service en ligne gratuit et sans clé
+  (`src/lib/traduction.ts`) : le navigateur du joueur l'appelle directement, la phrase est découpée en
+  morceaux de moins de 500 octets et les résultats sont gardés en mémoire dans le navigateur. Le service
+  limite le nombre de caractères par jour et par connexion ; si la limite est atteinte ou le service
+  injoignable, un message le dit et le mot à mot reste disponible.
 - **Trames** (Conclave → Trames) : le Conclave crée des trames faites d'épreuves, chacune avec ses propres
   essais. Le catalogue range les 17 types d'épreuves en familles, avec pour chacune une explication (ce que
   fait le joueur, ce qu'il faut régler) :

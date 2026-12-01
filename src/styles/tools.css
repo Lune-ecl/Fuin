@@ -4342,3 +4342,109 @@ button.intruder-tile:not(:disabled):hover {
   border-color: var(--red);
   box-shadow: 0 0 0 3px rgba(216, 30, 48, 0.18);
 }
+
+/* Traduction d'une phrase entière (service en ligne) */
+.tr-sentence {
+  margin-top: 14px;
+  padding: 16px 18px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--red);
+  background: linear-gradient(160deg, rgba(216, 30, 48, 0.16), rgba(216, 30, 48, 0.04) 70%);
+  box-shadow: 0 10px 30px -18px var(--red-glow);
+  transition: opacity 0.2s;
+}
+
+.tr-sentence.is-loading {
+  opacity: 0.6;
+}
+
+.tr-sentence .kicker {
+  margin: 0 0 6px;
+}
+
+.tr-sentence__text {
+  margin: 0 0 6px;
+  font: 500 20px/1.45 var(--display);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.tr-sentence__text.is-ja {
+  font: 400 30px/1.4 var(--brush);
+  color: var(--red-hot);
+  letter-spacing: 0.04em;
+}
+
+.tr-sentence__sub {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-style: italic;
+  font-size: 14px;
+}
+
+.tr-sentence__wait {
+  margin: 4px 0 8px;
+  color: var(--mut);
+}
+
+.tr-sentence__error {
+  margin: 4px 0 8px;
+  color: var(--red-soft);
+  font-size: 14px;
+}
+
+.tr-sentence .translator__actions {
+  margin: 4px 0 2px;
+}
+
+.tr-sentence__note {
+  margin: 10px 0 0;
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.tr-sentence + .translator__result {
+  margin-top: 12px;
+}
+
+/* Kanjis de chaque mot d'une phrase française */
+.tr-groups {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.tr-group {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.tr-group__word {
+  padding-top: 12px;
+  color: var(--red-soft);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.tr-results--compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+
+@media (max-width: 640px) {
+  .tr-group {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .tr-group__word {
+    padding-top: 0;
+  }
+
+  .tr-sentence__text.is-ja {
+    font-size: 26px;
+  }
+}
