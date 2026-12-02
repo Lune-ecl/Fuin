@@ -1,5 +1,7 @@
 // Traduction de phrases entières par un service en ligne gratuit et sans clé (MyMemory).
 // Le mot à mot et le détail des kanjis restent calculés sur le site, sans connexion à un service.
+import { digitsToKanji } from './nombres';
+
 export type Lang = 'ja' | 'fr';
 
 const ENDPOINT = 'https://api.mymemory.translated.net/get';
@@ -7,7 +9,13 @@ const ENDPOINT = 'https://api.mymemory.translated.net/get';
 const MAX_BYTES = 450;
 /** Au-delà, la phrase est tronquée (le service compte un quota de caractères par jour et par connexion). */
 export const MAX_CHARS = 1200;
-const CACHE_KEY = 'fuin.traducteur.phrases';
+// v2 : les nombres des traductions japonaises sont écrits en kanjis (五つ et non 5つ)
+const CACHE_KEY = 'fuin.traducteur.phrases.v2';
+try {
+  localStorage.removeItem('fuin.traducteur.phrases');
+} catch {
+  /* confort seulement */
+}
 const CACHE_SIZE = 80;
 
 export class TranslateError extends Error {
@@ -61,10 +69,10 @@ function decodeEntities(s: string): string {
   return el.value;
 }
 
-/** Le japonais n'a pas d'espaces entre les mots : on retire ceux que le service ajoute parfois. */
+/** Japonais : nombres en kanjis (5つ → 五つ), et pas d'espaces entre les mots (le service en ajoute parfois). */
 function tidy(s: string, to: Lang): string {
   let t = decodeEntities(s).trim();
-  if (to === 'ja') t = t.replace(/([぀-ヿ㐀-鿿！-｠、。])\s+(?=[぀-ヿ㐀-鿿！-｠、。])/g, '$1');
+  if (to === 'ja') t = digitsToKanji(t).replace(/([぀-ヿ㐀-鿿！-｠、。])\s+(?=[぀-ヿ㐀-鿿！-｠、。])/g, '$1');
   return t;
 }
 

@@ -3,6 +3,7 @@ import { fold, loadKanjiDict, loadRareKanji, readingLabel, romaji, type KanjiInf
 import { KANJI, prepareWords, segment, shortEnglish, shortFrench, type Token } from '../lib/japonais';
 import { LEXIQUE } from '../lib/lexique';
 import { MAX_CHARS, peek, translate, TranslateError, type Lang } from '../lib/traduction';
+import { integerToKanji } from '../lib/nombres';
 import { copyToClipboard, ErrorState, Loader, useToast } from '../components/ui';
 
 type Mode = 'read' | 'search';
@@ -70,7 +71,7 @@ function keyWords(query: string): string[] {
   const out: string[] = [];
   for (const w of query.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
     const f = fold(w);
-    if (f.length < 2 || STOP.has(f) || out.some((x) => fold(x) === f)) continue;
+    if ((f.length < 2 && !/^\d+$/.test(f)) || STOP.has(f) || out.some((x) => fold(x) === f)) continue;
     out.push(w);
   }
   return out.slice(0, 8);
@@ -212,6 +213,11 @@ function glossOf(t: Token, kanjiOf: KanjiOf): Gloss {
     if (!info) return {};
     return info.english ? { en: kanjiMeaning(info) } : { fr: kanjiMeaning(info) };
   }
+  // suite de katakana inconnue : sans doute un nom (アモット → Amotto)
+  if (t.kind === 'kana' && /^[\p{Script=Katakana}ー]{2,}$/u.test(t.text)) {
+    const r = romaji(t.text);
+    return { fr: r.charAt(0).toUpperCase() + r.slice(1), note: 'nom ou mot étranger' };
+  }
   if (t.kind !== 'word') return {};
   const base = t.base ?? t.text;
   const note = t.form;
@@ -351,6 +357,8 @@ export default function Translator() {
     if (!dict || !frSentence) return [];
     return keyWords(query)
       .map((w) => {
+        // un nombre écrit en chiffres : son écriture en kanjis
+        if (/^\d+$/.test(w)) return { word: w, items: [{ jp: integerToKanji(w), fr: `${w} en kanjis`, reading: '', word: true }] };
         let items = searchMeaning(w, dict, 4);
         // pluriel : « démons » → « démon »
         if (!items.length && /[sx]$/.test(w) && w.length > 3) items = searchMeaning(w.slice(0, -1), dict, 4);

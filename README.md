@@ -43,7 +43,9 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   (`src/lib/traduction.ts`) : le navigateur du joueur l'appelle directement, la phrase est découpée en
   morceaux de moins de 500 octets et les résultats sont gardés en mémoire dans le navigateur. Le service
   limite le nombre de caractères par jour et par connexion ; si la limite est atteinte ou le service
-  injoignable, un message le dit et le mot à mot reste disponible.
+  injoignable, un message le dit et le mot à mot reste disponible. Dans les traductions vers le japonais, les
+  nombres sont écrits en kanjis (5つ → 五つ, 1000 → 千 ; `src/lib/nombres.ts`). Une suite de katakana qui ne se
+  découpe pas en vrais mots est gardée entière et lue comme un nom (アモット → Amotto).
 - **Trames** (Conclave → Trames) : le Conclave crée des trames faites d'épreuves, chacune avec ses propres
   essais. Le catalogue range les 17 types d'épreuves en familles, avec pour chacune une explication (ce que
   fait le joueur, ce qu'il faut régler) :

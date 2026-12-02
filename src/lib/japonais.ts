@@ -172,6 +172,20 @@ function match(cand: string): Token | null {
 const MAX = 12;
 
 /** Découpe un texte en morceaux : mots du lexique ou du dictionnaire (le plus long possible), particules, kanjis isolés. */
+const isKatakana = (c: string) => /[\p{Script=Katakana}ー]/u.test(c);
+
+/** Une suite de katakana se découpe-t-elle entièrement en vrais mots (チャクラ + ボール) ? */
+function coverable(run: string[]): boolean {
+  let pos = 0;
+  while (pos < run.length) {
+    let len = Math.min(run.length - pos, MAX);
+    while (len >= 2 && !match(run.slice(pos, pos + len).join(''))) len--;
+    if (len < 2) return false;
+    pos += len;
+  }
+  return true;
+}
+
 export function segment(text: string): Token[] {
   const chars = [...text];
   const out: Token[] = [];
@@ -195,6 +209,16 @@ export function segment(text: string): Token[] {
     for (; len >= 1; len--) {
       found = match(chars.slice(i, i + len).join(''));
       if (found) break;
+    }
+    // nom propre ou mot étranger (アモット) : ne pas le couper en faux mots (ア + モット « plus »)
+    if (isKatakana(ch) && ch !== 'ー') {
+      let k = i;
+      while (k < chars.length && isKatakana(chars[k])) k++;
+      if (k - i > 1 && (!found || len < k - i) && !coverable(chars.slice(i, k))) {
+        out.push({ text: chars.slice(i, k).join(''), kind: 'kana' });
+        i = k;
+        continue;
+      }
     }
     if (found) {
       out.push(found);
