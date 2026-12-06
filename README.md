@@ -29,7 +29,12 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   (nom, cercle visé, formule, effet et règles) et compose son visuel dans le créateur. La demande part en
   attente ; le Conclave la valide ou la refuse avec une explication, et peut en faire une fiche brouillon.
 - **Mes sceaux maîtrisés** (`/mon-compte/sceaux`) : chaque shinobi coche les sceaux qu'il maîtrise, sur la
-  fiche du sceau ou cercle par cercle ; le Conclave voit qui maîtrise quoi (fiche du sceau, page Membres).
+  fiche du sceau ou cercle par cercle. Une petite coche verte s'affiche aussitôt à gauche de leur nom dans
+  le sommaire. Ces coches sont **privées** : seul le shinobi les voit, ni le Conclave ni les autres joueurs
+  (la base ne les envoie qu'à lui).
+- **Passerelle du 2ème au 3ème cercle** : catégorie rangée entre le deuxième et le troisième cercle, qui
+  contient le désenclavement. Elle s'ouvre au 3ème cercle comme avant (réglable dans Conclave → Catégories) ;
+  l'adresse de la fiche ne change pas (`/troisieme-cercle/desenclavement`), les liens existants marchent.
 - **Traducteur de kanjis** (`/traducteur`, ouvert à tous, même sans compte : lien sur la page de connexion) :
   on colle un kanji, un mot ou une phrase japonaise et le traducteur la découpe en mots (verbes conjugués
   compris), avec leur lecture en rōmaji et leur sens, puis donne le détail de chaque kanji ; dans l'autre
@@ -159,11 +164,12 @@ fois, mais le relancer ne casse rien).
 - `007_memorial.sql` : page **Mémorial des maîtres** dans Fondations (Grands Maîtres et Maîtres avec portrait, titre, statut et histoire), gérée par le Conclave directement sur la page.
 - `008_trames_reservees.sql` : trames réservées à des shinobi choisis (eux seuls et le Conclave les voient) et réussite critique qui brise deux verrous au désenclavement.
 - `009_demandes_et_fiches_des_maitres.sql` : demandes de création de sceau modifiables, annulables (elles redeviennent des brouillons, invisibles du Conclave) et renvoyables ; au mémorial, chaque fiche peut être liée à un shinobi qui modifie lui-même son portrait, son titre et son histoire (liaison automatique par le nom).
-- `010_sceaux_maitrises.sql` : les demandes de création de sceau s'ouvrent au 3ème cercle ; chaque shinobi coche les sceaux qu'il maîtrise (sur la fiche ou dans « Mes sceaux maîtrisés »), le Conclave voit qui maîtrise quoi.
+- `010_sceaux_maitrises.sql` : les demandes de création de sceau s'ouvrent au 3ème cercle ; chaque shinobi coche les sceaux qu'il maîtrise (sur la fiche ou dans « Mes sceaux maîtrisés »). Depuis la 015, ces coches ne sont plus visibles du Conclave.
 - `011_trames_epreuves.sql` : trames plus complètes. Chaque étape a ses propres essais ; au désenclavement, le Conclave choisit le nombre de cercles à désenclaver (1 à 10) et le nombre d'essais (fixe ou selon le cercle). Nouvelles épreuves : kanjis manquants, mise en situation, énigme, question à choix, ordre des kanjis, associations et épreuve validée par le Conclave. Trames de test visibles du Conclave seulement.
 - `012_rolls_d_etude.sql` : rolls d'étude dans les trames. Le joueur lance un roll (table de déchiffrement) pour comprendre le sens d'un kanji (même d'un kanji manquant, sans le voir) ou découvrir l'indice suivant ; le Conclave écrit les sens et les indices, et choisit le nombre de rolls par étape.
 - `013_traducteur.sql` : réserve l'adresse `/traducteur` (aucune fiche ne peut la prendre) et retire la fonction d'une première version du traducteur si elle a été installée. Le traducteur lui-même n'a pas besoin de la base.
 - `014_suggestions_et_mini_jeux.sql` : page Suggestions (proposer, soutenir, réponse et statut du Conclave) et sept mini-jeux de plus dans les trames, vérifiés par la base : verrou à cercles, résonance du sceau, flux de chakra, suite logique, mémoire du sceau, l'intrus et code du Conclave. Réserve aussi les adresses `/suggestions` et `/autre`.
+- `015_maitrise_privee_et_passerelle.sql` : les sceaux maîtrisés deviennent privés (plus de « Maîtrisé par » sur la fiche, plus de compte dans la page Membres, plus de ligne dans le journal, les anciennes sont effacées) ; le sommaire reçoit les coches du shinobi connecté pour la coche verte. Crée la catégorie **Passerelle du 2ème au 3ème cercle** entre le deuxième et le troisième cercle et y range la fiche du désenclavement. Le site marche aussi avant cette migration (la coche verte s'affiche quand même), mais le Conclave voit encore les coches tant qu'elle n'est pas passée.
 
 ### 5. Base toujours éveillée
 
@@ -178,8 +184,8 @@ actif. Si la base est déjà en pause, relance-la une fois depuis le tableau de 
 2. **Membres** : les membres importés sont marqués « Non activé ». Clique **Activer** pour générer leur
    mot de passe, puis **Copier le message complet** et envoie-le au joueur.
 3. **Catégories** : vérifie le cercle requis de chaque catégorie (par défaut : Fondations et Archives
-   instables = 1er cercle, chaque cercle = son numéro, Sceaux MJ et Sceaux de clan = Conclave
-   uniquement, invisibles des joueurs).
+   instables = 1er cercle, chaque cercle = son numéro, Passerelle du 2ème au 3ème cercle = 3ème cercle,
+   Sceaux MJ et Sceaux de clan = Conclave uniquement, invisibles des joueurs).
 
 ---
 

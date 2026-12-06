@@ -460,7 +460,7 @@ export function PageEditor() {
       title: `Supprimer « ${page.title} » ?`,
       text:
         page.kind === 'seal'
-          ? 'Le sceau, ses slots et la liste de ceux qui le maîtrisent seront définitivement effacés.'
+          ? 'Le sceau et ses slots seront définitivement effacés, ainsi que les coches « je maîtrise » des joueurs.'
           : 'La fiche sera définitivement effacée.',
       confirm: 'Supprimer',
       danger: true,

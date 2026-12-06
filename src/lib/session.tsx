@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, getToken, onUnauthorized, setToken, type Bootstrap, type Member, type NavCategory } from './api';
 
 type Status = 'loading' | 'anon' | 'ready' | 'error';
@@ -12,6 +12,10 @@ interface SessionValue {
   /** suggestions sans réponse (Conclave) */
   suggestionsNew: number;
   activeTrames: { id: number; title: string }[];
+  /** slugs des sceaux cochés « je maîtrise » par le shinobi connecté (coche verte du sommaire) */
+  mastered: ReadonlySet<string>;
+  /** met à jour la coche tout de suite, sans recharger le site */
+  setMastered: (slug: string, on: boolean) => void;
   login: (prenom: string, nom: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -23,11 +27,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>(getToken() ? 'loading' : 'anon');
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<Bootstrap | null>(null);
+  const [mastered, setMasteredSet] = useState<ReadonlySet<string>>(() => new Set());
+  // coches changées pendant qu'une lecture est en route : elles passent devant la réponse du serveur
+  const pending = useRef(new Map<string, boolean>());
 
   const clear = useCallback(() => {
     setToken(null);
     setData(null);
+    setMasteredSet(new Set());
+    pending.current.clear();
     setStatus('anon');
+  }, []);
+
+  const applyMastered = useCallback((slugs: Iterable<string>) => {
+    const next = new Set(slugs);
+    for (const [slug, on] of pending.current) {
+      if (on) next.add(slug);
+      else next.delete(slug);
+    }
+    pending.current.clear();
+    setMasteredSet(next);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -35,8 +54,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clear();
       return;
     }
+    const token = getToken();
+    pending.current.clear();
     try {
       const b = await api.bootstrap();
+      const pages = b.categories.flatMap((c) => c.pages);
+      if (pages.some((p) => p.mastered !== undefined)) {
+        applyMastered(pages.filter((p) => p.mastered).map((p) => p.slug));
+      } else if (b.member) {
+        // base pas encore à jour (migration 015) : on lit la liste « Mes sceaux maîtrisés »
+        api
+          .masteries()
+          .then((groups) => {
+            if (getToken() === token) applyMastered(groups.flatMap((g) => g.pages.filter((p) => p.mastered).map((p) => p.slug)));
+          })
+          .catch(() => {
+            /* la coche est un confort : sans elle le site marche */
+          });
+      }
       setData(b);
       setError(null);
       setStatus('ready');
@@ -48,7 +83,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStatus('error');
       }
     }
-  }, [clear]);
+  }, [clear, applyMastered]);
+
+  const setMastered = useCallback((slug: string, on: boolean) => {
+    pending.current.set(slug, on);
+    setMasteredSet((prev) => {
+      if (prev.has(slug) === on) return prev;
+      const next = new Set(prev);
+      if (on) next.add(slug);
+      else next.delete(slug);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -90,11 +136,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       requestsPending: data?.requests_pending ?? 0,
       suggestionsNew: data?.suggestions_new ?? 0,
       activeTrames: data?.active_trames ?? [],
+      mastered,
+      setMastered,
       login,
       logout,
       refresh,
     }),
-    [status, error, data, login, logout, refresh],
+    [status, error, data, mastered, setMastered, login, logout, refresh],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

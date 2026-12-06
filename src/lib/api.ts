@@ -62,6 +62,8 @@ export interface NavPage {
   hidden: boolean;
   description: string;
   slotted: boolean;
+  /** sceau coché « je maîtrise » par le shinobi connecté (absent avant la migration 015) */
+  mastered?: boolean;
 }
 
 export interface NavCategory {
@@ -404,16 +406,6 @@ export interface MasteryGroup {
   pages: MasteryPage[];
 }
 
-export interface MemberMastery {
-  id: number;
-  slug: string;
-  title: string;
-  kanji: string | null;
-  category: string;
-  glyph: string;
-  since: string;
-}
-
 export interface SealRequestInput {
   title: string;
   circle: number | null;
@@ -490,8 +482,6 @@ export interface PageData {
     category: { slug: string; name: string; glyph: string; index_slug: string | null };
   };
   slot: SlotInfo | null;
-  /** qui maîtrise ce sceau (Conclave seulement) */
-  masters?: { id: string; name: string; rank: number }[] | null;
   children: {
     slug: string;
     title: string;
@@ -512,8 +502,6 @@ export interface AdminMember extends Member {
   last_login_at: string | null;
   created_at: string;
   slots: number;
-  /** nombre de sceaux maîtrisés */
-  masteries?: number;
   is_me: boolean;
 }
 
@@ -764,7 +752,6 @@ export const api = {
   suggestionAnswer: (id: number, status: SuggestionStatus, reply: string) =>
     rpc<Suggestion>('fuin_admin_suggestion_answer', { p_id: id, p_status: status, p_reply: reply }),
   masterySet: (pageId: number, on: boolean) => rpc<{ ok: boolean; mastered: boolean; total: number }>('fuin_mastery_set', { p_page_id: pageId, p_on: on }),
-  memberMasteries: (memberId: string) => rpc<MemberMastery[]>('fuin_admin_member_masteries', { p_member_id: memberId }),
   requestSubmit: (req: SealRequestInput) => rpc<{ id: number }>('fuin_request_submit', { p_req: req }),
   requestWithdraw: (id: number) => rpc<{ ok: boolean }>('fuin_request_withdraw', { p_id: id }),
   requestUpdate: (id: number, req: SealRequestInput) => rpc<{ ok: boolean; status: RequestStatus }>('fuin_request_update', { p_id: id, p_req: req }),

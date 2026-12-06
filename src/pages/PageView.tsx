@@ -48,7 +48,7 @@ function DeleteButton({ pageId, title, kind, back }: { pageId: number; title: st
       title: `Supprimer « ${title} » ?`,
       text:
         kind === 'seal'
-          ? 'Le sceau, ses slots et la liste de ceux qui le maîtrisent seront définitivement effacés.'
+          ? 'Le sceau et ses slots seront définitivement effacés, ainsi que les coches « je maîtrise » des joueurs.'
           : 'La fiche sera définitivement effacée.',
       confirm: 'Supprimer',
       danger: true,
@@ -73,22 +73,29 @@ function DeleteButton({ pageId, title, kind, back }: { pageId: number; title: st
 }
 
 /** Case « Je maîtrise ce sceau » : le shinobi coche lui-même les sceaux qu'il connaît. */
-function MasteryToggle({ pageId, initial }: { pageId: number; initial: boolean }) {
+function MasteryToggle({ pageId, slug, initial }: { pageId: number; slug: string; initial: boolean }) {
   const toast = useToast();
+  const { setMastered } = useSession();
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setOn(initial), [initial, pageId]);
+  useEffect(() => {
+    setOn(initial);
+    // la fiche vient d'être lue : la coche du sommaire suit
+    setMastered(slug, initial);
+  }, [initial, pageId, slug, setMastered]);
 
   const flip = async () => {
     const next = !on;
     setOn(next);
+    setMastered(slug, next);
     setBusy(true);
     try {
       const r = await api.masterySet(pageId, next);
       toast(next ? `Sceau maîtrisé · ${r.total} au total` : 'Sceau retiré de tes sceaux maîtrisés');
     } catch (e) {
       setOn(!next);
+      setMastered(slug, !next);
       toast(e instanceof Error ? e.message : String(e), 'error');
     } finally {
       setBusy(false);
@@ -288,7 +295,7 @@ export default function PageView() {
   }
   if (!data) return <Loader />;
 
-  const { page, slot, children, related, masters } = data;
+  const { page, slot, children, related } = data;
   const icon = sanitizeSvg(page.icon_svg);
   // chaque sceau a un visuel : celui du créateur, l'icône importée, ou un sceau dessiné avec sa formule
   const emblem = page.kind === 'seal' && font.ready ? displaySealSvg(page.icon_svg, page.kanji) : null;
@@ -338,15 +345,9 @@ export default function PageView() {
               </Link>
             )}
             <DeleteButton pageId={page.id} title={page.title} kind={page.kind} back={crumbHref} />
-            {masters && (
-              <p className="conclave-bar__masters">
-                <b>Maîtrisé par</b>{' '}
-                {masters.length ? masters.map((x) => x.name).join(', ') : <span className="muted">personne n’a encore coché ce sceau</span>}
-              </p>
-            )}
           </div>
         )}
-        {page.kind === 'seal' && page.mastered !== undefined && <MasteryToggle pageId={page.id} initial={page.mastered} />}
+        {page.kind === 'seal' && page.mastered !== undefined && <MasteryToggle pageId={page.id} slug={page.slug} initial={page.mastered} />}
       </header>
 
       <div className="archive__grid">

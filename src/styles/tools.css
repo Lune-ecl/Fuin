@@ -1839,19 +1839,6 @@
   box-shadow: 0 0 10px var(--red-glow);
 }
 
-.conclave-bar__masters {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  color: var(--ink-2);
-  font-size: 12.5px;
-  text-align: center;
-}
-
-.conclave-bar__masters b {
-  color: var(--red-soft);
-  font-weight: 700;
-}
-
 /* Page « Mes sceaux maîtrisés » */
 .mastery-total {
   display: grid;
@@ -2058,64 +2045,6 @@
   margin-left: auto;
   color: var(--red-soft);
   font-style: normal;
-}
-
-/* Conclave : sceaux maîtrisés d'un membre */
-.member__masteries {
-  color: var(--red-soft);
-  font: inherit;
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-}
-
-.masteries-list {
-  display: grid;
-  gap: 16px;
-}
-
-.masteries-list h3 {
-  margin: 0 0 6px;
-  font: 700 14px var(--display);
-  color: var(--ink-2);
-}
-
-.masteries-list h3 span {
-  font-family: var(--brush);
-  color: var(--red-hot);
-}
-
-.masteries-list h3 small {
-  color: var(--mut);
-  font: 600 12px var(--sans);
-}
-
-.masteries-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.masteries-list li {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  background: var(--bg-2);
-}
-
-.masteries-list li small {
-  margin-left: auto;
-  color: var(--mut-2);
-  font-size: 11.5px;
-}
-
-.masteries-list__kanji {
-  font: 400 14px var(--brush);
-  color: var(--red-soft);
 }
 
 @media (max-width: 760px) {

@@ -89,8 +89,6 @@ export const AUDIT_LABELS: Record<string, string> = {
   'request.update': 'a modifié sa demande',
   'request.cancel': 'a annulé sa demande',
   'memorial.own_update': 'a modifié sa fiche du mémorial',
-  'mastery.add': 'maîtrise désormais',
-  'mastery.remove': 'ne coche plus',
   'trame.approve': 'a validé une réponse de la trame',
   'trame.refuse': 'a refusé une réponse de la trame',
 };

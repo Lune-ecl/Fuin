@@ -642,7 +642,9 @@ begin
             select json_agg(json_build_object(
               'slug', p.slug, 'title', p.title, 'nav_title', coalesce(nullif(p.nav_title, ''), p.title),
               'kind', p.kind, 'badge', p.badge, 'kanji', p.kanji, 'hidden', p.hidden,
-              'description', p.description, 'slotted', fuin.is_slotted(p.id)
+              'description', p.description, 'slotted', fuin.is_slotted(p.id),
+              -- sceaux que le shinobi connecté maîtrise (coche verte du sommaire) : jamais ceux des autres
+              'mastered', p.kind = 'seal' and exists (select 1 from fuin.masteries w where w.member_id = m.id and w.page_id = p.id)
             ) order by p.position, p.title)
             from fuin.pages p
             where p.category_id = c.id and fuin.can_view_page(m, c, p)
@@ -692,11 +694,6 @@ begin
         'index_slug', (select q.slug from fuin.pages q where q.category_id = c.id and q.kind = 'index' order by q.position limit 1))
     ),
     'slot', fuin.slot_json(p.id, m.is_conclave),
-    -- le Conclave voit qui maîtrise ce sceau
-    'masters', case when m.is_conclave and p.kind = 'seal' then coalesce((
-        select json_agg(json_build_object('id', x.id, 'name', x.display_name, 'rank', x.rank) order by x.rank desc, x.display_name)
-          from fuin.masteries w join fuin.members x on x.id = w.member_id
-         where w.page_id = p.id), '[]'::json) else null end,
     'children', case when p.kind = 'index' then coalesce((
         select json_agg(json_build_object(
           'slug', q.slug, 'title', q.title, 'description', q.description, 'badge', q.badge,
@@ -743,7 +740,8 @@ begin
   ), '[]'::json);
 end $$;
 
--- Cocher ou décocher un sceau maîtrisé (seulement un sceau que le shinobi peut lire)
+-- Cocher ou décocher un sceau maîtrisé (seulement un sceau que le shinobi peut lire).
+-- Rien n'est écrit dans le journal : les sceaux maîtrisés ne sont visibles que du shinobi lui-même.
 create or replace function public.fuin_mastery_set(p_token text, p_page_id integer, p_on boolean)
 returns json language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -751,7 +749,6 @@ declare
   p fuin.pages;
   c fuin.categories;
   v_on boolean := coalesce(p_on, false);
-  v_changed integer;
 begin
   m := fuin.session_member(p_token);
   select * into p from fuin.pages where id = p_page_id;
@@ -763,30 +760,8 @@ begin
   else
     delete from fuin.masteries where member_id = m.id and page_id = p.id;
   end if;
-  get diagnostics v_changed = row_count;
-  if v_changed > 0 then
-    perform fuin.log(m, case when v_on then 'mastery.add' else 'mastery.remove' end, p.title);
-  end if;
   return json_build_object('ok', true, 'mastered', v_on,
                            'total', (select count(*) from fuin.masteries where member_id = m.id));
-end $$;
-
--- Le Conclave consulte les sceaux maîtrisés d'un shinobi
-create or replace function public.fuin_admin_member_masteries(p_token text, p_member_id uuid)
-returns json language plpgsql volatile security definer set search_path = '' as $$
-declare m fuin.members;
-begin
-  m := fuin.require_conclave(p_token);
-  return coalesce((
-    select json_agg(json_build_object(
-      'id', p.id, 'slug', p.slug, 'title', p.title, 'kanji', p.kanji,
-      'category', c.name, 'glyph', c.glyph, 'since', w.created_at
-    ) order by c.position, p.position, p.title)
-      from fuin.masteries w
-      join fuin.pages p on p.id = w.page_id
-      join fuin.categories c on c.id = p.category_id
-     where w.member_id = p_member_id
-  ), '[]'::json);
 end $$;
 
 -- Changer son propre mot de passe
@@ -862,7 +837,6 @@ begin
       'locked', x.locked_until is not null and x.locked_until > now(),
       'last_login_at', x.last_login_at, 'created_at', x.created_at,
       'slots', (select count(*) from fuin.slot_assignments a where a.member_id = x.id),
-      'masteries', (select count(*) from fuin.masteries w where w.member_id = x.id),
       'is_me', x.id = m.id
     ) order by x.is_conclave desc, x.rank desc, x.display_name)
     from fuin.members x
@@ -3102,12 +3076,13 @@ insert into fuin.categories(slug, name, glyph, tagline, min_rank, conclave_only,
   ('fondations',         'Fondations',         '壱', 'Règles générales et système de slots.',   1, false, false, 1),
   ('premier-cercle',     'Premier cercle',     '一', 'Les gestes fondamentaux du scellement.',  1, false, true,  2),
   ('deuxieme-cercle',    'Deuxième cercle',    '二', 'Barrières, dressage et accumulation.',    2, false, true,  3),
-  ('troisieme-cercle',   'Troisième cercle',   '三', 'Contrôle, restriction et pactes.',        3, false, true,  4),
-  ('quatrieme-cercle',   'Quatrième cercle',   '四', 'Le domaine des Maîtres Fuin.',            4, false, true,  5),
-  ('cinquieme-cercle',   'Cinquième cercle',   '五', 'Arts interdits des Grands Maîtres.',      5, false, true,  6),
-  ('sceaux-mj',          'Sceaux MJ',          '禁', 'Sceaux réservés aux Maîtres de Jeu.',     5, true,  false, 7),
-  ('sceaux-de-clan',     'Sceaux de clan',     '氏', 'Secrets transmis par le sang.',           5, true,  true,  8),
-  ('archives-instables', 'Archives instables', '呪', 'Propositions de sceaux en cours d’examen.', 1, false, false, 9)
+  ('passerelle-2-3',     'Passerelle du 2ème au 3ème cercle', '橋', 'Le désenclavement, du deuxième au troisième cercle.', 3, false, false, 4),
+  ('troisieme-cercle',   'Troisième cercle',   '三', 'Contrôle, restriction et pactes.',        3, false, true,  5),
+  ('quatrieme-cercle',   'Quatrième cercle',   '四', 'Le domaine des Maîtres Fuin.',            4, false, true,  6),
+  ('cinquieme-cercle',   'Cinquième cercle',   '五', 'Arts interdits des Grands Maîtres.',      5, false, true,  7),
+  ('sceaux-mj',          'Sceaux MJ',          '禁', 'Sceaux réservés aux Maîtres de Jeu.',     5, true,  false, 8),
+  ('sceaux-de-clan',     'Sceaux de clan',     '氏', 'Secrets transmis par le sang.',           5, true,  true,  9),
+  ('archives-instables', 'Archives instables', '呪', 'Propositions de sceaux en cours d’examen.', 1, false, false, 10)
 on conflict (slug) do nothing;
 
 insert into fuin.villages(name, position) values ('Ame', 1), ('Konoha', 2), ('Suna', 3)

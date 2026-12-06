@@ -38,7 +38,7 @@ function ActiveTrames() {
 }
 
 function GrimoireNav() {
-  const { categories, member } = useSession();
+  const { categories, member, mastered } = useSession();
   if (!member) return null;
   return (
     <nav className="nav" aria-label="Sommaire du Conclave">
@@ -76,6 +76,13 @@ function GrimoireNav() {
                       `nav-link${isActive ? ' is-active' : ''}${p.kind === 'index' ? ' is-index' : ''}${p.hidden ? ' is-hidden' : ''}`
                     }
                   >
+                    {p.kind === 'seal' && mastered.has(p.slug) && (
+                      <span className="nav-link__check" role="img" aria-label="Maîtrisé :" title="Tu maîtrises ce sceau">
+                        <svg viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M3.2 8.6l3.1 3.1 6.5-7" />
+                        </svg>
+                      </span>
+                    )}
                     <span className="nav-link__label">{p.nav_title}</span>
                     {p.hidden && <span className="badge badge--draft">brouillon</span>}
                     <SealBadge badge={p.badge} slotted={p.slotted} />

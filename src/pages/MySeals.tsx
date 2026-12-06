@@ -55,7 +55,7 @@ function SealCard({ p, ready, busy, onToggle }: { p: MasteryPage; ready: boolean
 
 /** Mon compte · Mes sceaux maîtrisés : le shinobi coche les sceaux qu'il connaît. */
 export default function MySeals() {
-  const { member } = useSession();
+  const { member, setMastered: markInNav } = useSession();
   const toast = useToast();
   const [groups, setGroups] = useState<MasteryGroup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,11 +83,13 @@ export default function MySeals() {
   const toggle = async (p: MasteryPage) => {
     const next = !p.mastered;
     setMastered(p.id, next);
+    markInNav(p.slug, next);
     setBusy(p.id);
     try {
       await api.masterySet(p.id, next);
     } catch (e) {
       setMastered(p.id, !next);
+      markInNav(p.slug, !next);
       toast(e instanceof Error ? e.message : String(e), 'error');
     } finally {
       setBusy(null);
@@ -122,7 +124,7 @@ export default function MySeals() {
             ← Mon compte
           </Link>
           <h1>Mes sceaux maîtrisés</h1>
-          <p className="muted">Coche les sceaux que ton shinobi maîtrise. Le Conclave peut consulter cette liste.</p>
+          <p className="muted">Coche les sceaux que ton shinobi maîtrise : une coche verte apparaît devant leur nom dans le sommaire. Toi seul vois cette liste, ni le Conclave ni les autres shinobis n’y ont accès.</p>
         </div>
         <div className="mastery-total">
           <b>
