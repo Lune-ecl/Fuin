@@ -13,21 +13,31 @@ import { RANKS, RANK_KANJI } from '../lib/format';
 // Toasts
 // ---------------------------------------------------------------------------
 type ToastKind = 'ok' | 'error' | 'info';
+/** Bouton d'un toast (« Annuler » après une action rapide) */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
 interface Toast {
   id: number;
   kind: ToastKind;
   text: string;
+  action?: ToastAction;
 }
 
-const ToastContext = createContext<(text: string, kind?: ToastKind) => void>(() => {});
+const ToastContext = createContext<(text: string, kind?: ToastKind, action?: ToastAction) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((text: string, kind: ToastKind = 'ok') => {
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t, { id, kind, text }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3200);
-  }, []);
+  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const push = useCallback(
+    (text: string, kind: ToastKind = 'ok', action?: ToastAction) => {
+      const id = Date.now() + Math.random();
+      setToasts((t) => [...t, { id, kind, text, action }]);
+      setTimeout(() => dismiss(id), action ? 8000 : kind === 'error' ? 6000 : 3200);
+    },
+    [dismiss],
+  );
   return (
     <ToastContext.Provider value={push}>
       {children}
@@ -35,7 +45,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} className={`toast toast--${t.kind}`}>
             <span className="toast__mark">{t.kind === 'error' ? '✕' : t.kind === 'info' ? '·' : '封'}</span>
-            {t.text}
+            <span className="toast__text">{t.text}</span>
+            {t.action && (
+              <button
+                type="button"
+                className="toast__action"
+                onClick={() => {
+                  dismiss(t.id);
+                  t.action?.run();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

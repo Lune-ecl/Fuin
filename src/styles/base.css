@@ -848,6 +848,26 @@ option {
   color: var(--red-hot);
 }
 
+.toast__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast__action {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  font: 700 12.5px var(--sans);
+  color: var(--ink);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.toast__action:hover {
+  border-color: var(--line-red);
+  background: var(--red-wash);
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

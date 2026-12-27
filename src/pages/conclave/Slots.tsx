@@ -3,6 +3,7 @@ import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api, type AdminSeal, type AdminSlots, type Village } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Empty, ErrorState, Loader, useConfirm, useToast } from '../../components/ui';
+import { ColorInput } from './suiviKit';
 
 type Tab = 'suivi' | 'catalogue' | 'config';
 
@@ -444,6 +445,7 @@ function Config({ data, reload }: { data: AdminSlots; reload: () => void }) {
 
       <section className="panel">
         <h2 className="panel__title">Villages · {data.villages.length}</h2>
+        <p className="muted small">La pastille de couleur sert au tableau de suivi : clique dessus pour la changer.</p>
         <div className="village-list">
           {data.villages.map((v) =>
             editing?.id === v.id ? (
@@ -465,6 +467,13 @@ function Config({ data, reload }: { data: AdminSlots; reload: () => void }) {
               </form>
             ) : (
               <div key={v.id} className="village-chip">
+                {v.color && (
+                  <ColorInput
+                    value={v.color}
+                    label={`Couleur de ${v.name}`}
+                    onCommit={(c) => void run(() => api.villageColor(v.id, c), `Couleur de ${v.name} enregistrée`)}
+                  />
+                )}
                 <button type="button" className="village-chip__name" onClick={() => setEditing({ id: v.id, name: v.name })} title="Renommer">
                   {v.name}
                 </button>

@@ -503,6 +503,10 @@ export interface AdminMember extends Member {
   created_at: string;
   slots: number;
   is_me: boolean;
+  /** village du compte (Conclave seulement, absent tant que la migration 016 n'est pas lancée) */
+  village_id?: number | null;
+  /** ligne du tableau de suivi */
+  suivi_id?: number | null;
 }
 
 export interface AuditEntry {
@@ -534,7 +538,148 @@ export interface Village {
   id: number;
   name: string;
   position: number;
+  color?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Tableau de suivi des élèves (Conclave seulement)
+// ---------------------------------------------------------------------------
+export type SuiviStatus = 'actif' | 'pause' | 'inactif';
+
+export interface SuiviSealRef {
+  id: number;
+  page_id: number | null;
+  slug: string | null;
+  title: string;
+  narrations: number;
+}
+
+export interface SuiviCurrent extends SuiviSealRef {
+  slotted: boolean;
+  has_slot: boolean;
+  started_at: string;
+  last_at: string | null;
+}
+
+export interface SuiviValidated extends SuiviSealRef {
+  validated_at: string | null;
+}
+
+export interface SuiviRow {
+  id: number;
+  member_id: string | null;
+  name: string;
+  rank: number | null;
+  village_id: number | null;
+  is_conclave: boolean;
+  account: 'none' | 'inactive' | 'active';
+  status: SuiviStatus;
+  mj_id: string | null;
+  notes: string;
+  current: SuiviCurrent | null;
+  validated: SuiviValidated[];
+  narrations_total: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SuiviVillage {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface SuiviMj {
+  id: string;
+  name: string;
+  color: string | null;
+  is_conclave: boolean;
+}
+
+export interface SuiviSealOption {
+  id: number;
+  slug: string;
+  title: string;
+  kanji: string | null;
+  category: string;
+  rank: number;
+  hidden: boolean;
+  slotted: boolean;
+}
+
+export interface SuiviOptions {
+  villages: SuiviVillage[];
+  mjs: SuiviMj[];
+  seals: SuiviSealOption[];
+  /** village → MJ qui y suit le plus d'élèves */
+  village_mj: Record<string, string>;
+  me?: string;
+}
+
+export interface SuiviData {
+  me: string;
+  rows: SuiviRow[];
+  /** comptes qui n'ont pas encore de ligne */
+  members: { id: string; name: string; rank: number; is_conclave: boolean }[];
+  options: SuiviOptions;
+}
+
+export interface SuiviNarration {
+  id: number;
+  value: 1 | 2;
+  mj_id: string | null;
+  mj: string | null;
+  created_at: string;
+}
+
+export interface SuiviFicheSeal {
+  id: number;
+  page_id: number | null;
+  slug: string | null;
+  title: string;
+  state: 'en_cours' | 'valide' | 'abandonne';
+  narrations: number;
+  extra: number;
+  started_at: string;
+  validated_at: string | null;
+  validated_by: string | null;
+  log: SuiviNarration[];
+}
+
+export interface SuiviFiche {
+  me: string;
+  row: SuiviRow;
+  seals: SuiviFicheSeal[];
+  slots: { title: string; slug: string; village: string }[];
+  /** comptes du site (pour lier une ligne sans compte) */
+  members: { id: string; name: string; rank: number; in_suivi: boolean }[];
+  options: SuiviOptions;
+}
+
+/** Sceau visé : une fiche du site (page_id) ou un nom libre (label) */
+export type SuiviSealInput = { page_id?: number | null; label?: string };
+
+export type SuiviPatch = {
+  id?: number;
+  member_id?: string;
+  name?: string;
+  status?: SuiviStatus;
+  mj_id?: string | null;
+  village_id?: number | null;
+  rank?: number | null;
+  notes?: string;
+  seal?: SuiviSealInput | null;
+};
+
+export type SuiviSealPatch = {
+  id?: number;
+  suivi_id?: number;
+  page_id?: number | null;
+  label?: string;
+  narrations?: number;
+  validated_at?: string;
+  state?: SuiviFicheSeal['state'];
+};
 
 export interface AdminSeal {
   page_id: number;
@@ -666,7 +811,10 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}, withToken 
     const code = err.code || `HTTP${res.status}`;
     if (code === 'FU401') unauthorizedListeners.forEach((l) => l());
     let message = err.message || `Erreur ${res.status}.`;
-    if (code === 'PGRST202') message = 'Fonction introuvable côté Supabase : as-tu bien exécuté supabase/schema.sql ?';
+    if (code === 'PGRST202')
+      message = fn.startsWith('fuin_suivi')
+        ? 'Le tableau de suivi n’existe pas encore dans la base : lance la migration 016 (supabase/migrations/016_tableau_de_suivi.sql) dans Supabase.'
+        : 'Fonction introuvable côté Supabase : as-tu bien exécuté supabase/schema.sql ?';
     if (res.status === 401 && !err.code) message = 'Clé Supabase refusée : vérifie VITE_SUPABASE_ANON_KEY.';
     throw new ApiError(code, message, err.details || '');
   }
@@ -694,14 +842,26 @@ export const api = {
   // Conclave
   overview: () => rpc<Overview>('fuin_admin_overview'),
   members: () => rpc<AdminMember[]>('fuin_admin_members'),
-  memberCreate: (prenom: string, nom: string, rank: number, isConclave: boolean, password: string | null) =>
-    rpc<{ member: Member; password: string }>('fuin_admin_member_create', {
+  memberCreate: (
+    prenom: string,
+    nom: string,
+    rank: number,
+    isConclave: boolean,
+    password: string | null,
+    extra: { villageId?: number | null; mjId?: string | null } = {},
+  ) => {
+    const args: Record<string, unknown> = {
       p_prenom: prenom,
       p_nom: nom,
       p_rank: rank,
       p_is_conclave: isConclave,
       p_password: password,
-    }),
+    };
+    // envoyés seulement s'ils sont choisis : l'inscription marche aussi avant la migration 016
+    if (extra.villageId) args.p_village_id = extra.villageId;
+    if (extra.mjId) args.p_mj_id = extra.mjId;
+    return rpc<{ member: Member; password: string; suivi_id?: number | null }>('fuin_admin_member_create', args);
+  },
   memberUpdate: (id: string, prenom: string, nom: string, rank: number, isConclave: boolean) =>
     rpc<Member>('fuin_admin_member_update', {
       p_id: id,
@@ -713,10 +873,31 @@ export const api = {
   memberPassword: (id: string, password: string | null) =>
     rpc<{ member: Member; password: string }>('fuin_admin_member_password', { p_id: id, p_password: password }),
   memberDelete: (id: string) => rpc<{ ok: boolean }>('fuin_admin_member_delete', { p_id: id }),
+  memberVillage: (id: string, villageId: number | null) =>
+    rpc<{ ok: boolean; village_id: number | null }>('fuin_admin_member_village', { p_id: id, p_village_id: villageId }),
 
   slots: () => rpc<AdminSlots>('fuin_admin_slots'),
   villageSave: (id: number | null, name: string) => rpc<{ id: number }>('fuin_admin_village_save', { p_id: id, p_name: name }),
   villageDelete: (id: number) => rpc<{ ok: boolean }>('fuin_admin_village_delete', { p_id: id }),
+  villageColor: (id: number, color: string | null) =>
+    rpc<{ ok: boolean; color: string }>('fuin_admin_village_color', { p_id: id, p_color: color }),
+
+  // Tableau de suivi
+  suivi: () => rpc<SuiviData>('fuin_suivi'),
+  suiviOptions: () => rpc<SuiviOptions>('fuin_suivi_options'),
+  suiviSave: (row: SuiviPatch) => rpc<SuiviRow>('fuin_suivi_save', { p_row: row }),
+  suiviDelete: (id: number) => rpc<{ ok: boolean }>('fuin_suivi_delete', { p_id: id }),
+  suiviLink: (id: number, memberId: string) => rpc<SuiviRow>('fuin_suivi_link', { p_id: id, p_member_id: memberId }),
+  suiviNarration: (id: number, value: 1 | 2) =>
+    rpc<{ narration_id: number; row: SuiviRow }>('fuin_suivi_narration', { p_id: id, p_value: value }),
+  suiviNarrationDelete: (id: number) => rpc<{ row: SuiviRow }>('fuin_suivi_narration_delete', { p_id: id }),
+  suiviValidate: (id: number) =>
+    rpc<{ row: SuiviRow; seal_id: number; title: string }>('fuin_suivi_validate', { p_id: id }),
+  suiviSealSave: (seal: SuiviSealPatch) => rpc<{ row: SuiviRow; seal_id: number }>('fuin_suivi_seal_save', { p_seal: seal }),
+  suiviSealDelete: (id: number) => rpc<{ row: SuiviRow }>('fuin_suivi_seal_delete', { p_id: id }),
+  suiviFiche: (id: number) => rpc<SuiviFiche>('fuin_suivi_fiche', { p_id: id }),
+  suiviMjColor: (mjId: string | null, color: string | null) =>
+    rpc<{ ok: boolean }>('fuin_suivi_mj_color', { p_mj_id: mjId, p_color: color }),
   slotFlag: (pageId: number, flag: boolean) => rpc<{ ok: boolean }>('fuin_admin_slot_flag', { p_page_id: pageId, p_flag: flag }),
   slotCaps: (pageId: number, caps: Record<number, number>) =>
     rpc<{ ok: boolean }>('fuin_admin_slot_caps', { p_page_id: pageId, p_caps: caps }),

@@ -91,6 +91,13 @@ export const AUDIT_LABELS: Record<string, string> = {
   'memorial.own_update': 'a modifié sa fiche du mémorial',
   'trame.approve': 'a validé une réponse de la trame',
   'trame.refuse': 'a refusé une réponse de la trame',
+  'suivi.add': 'a ajouté au tableau de suivi',
+  'suivi.update': 'a modifié le suivi de',
+  'suivi.remove': 'a retiré du tableau de suivi',
+  'suivi.validate': 'a validé un sceau de',
+  'suivi.unvalidate': 'a annulé un sceau validé de',
+  'suivi.link': 'a lié une ligne du suivi au compte de',
+  'suivi.import': 'a rempli',
 };
 
 export function canRequest(m: { rank: number; is_conclave: boolean } | null): boolean {

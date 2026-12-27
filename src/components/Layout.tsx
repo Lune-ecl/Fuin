@@ -113,6 +113,7 @@ function OtherNav() {
     ? [
         ...(canRequest(member) ? [{ to: '/demandes', glyph: '願', label: 'Demande de création de sceau', hint: 'Proposer un sceau au Conclave' }] : []),
         { to: '/traducteur', glyph: '訳', label: 'Traducteur de kanjis', hint: 'Lire un kanji, trouver un sens' },
+        { to: '/autre/retrouver-un-sceau', glyph: '探', label: 'Retrouver un sceau', hint: 'Écrire ses kanjis, trouver la fiche' },
         { to: '/mon-compte/sceaux', glyph: '修', label: 'Mes sceaux maîtrisés', hint: 'Cocher les sceaux que je connais' },
         { to: '/suggestions', glyph: '案', label: 'Suggestions pour le site', hint: 'Proposer une idée, signaler un problème' },
       ]
@@ -177,7 +178,16 @@ function OtherNav() {
 
 const CONCLAVE_LINKS = [
   { to: '/conclave', glyph: '議', label: 'Tableau de bord', hint: 'Vue d’ensemble', end: true },
-  { to: '/conclave/membres', glyph: '人', label: 'Membres', hint: 'Comptes, cercles, accès' },
+  { to: '/conclave/membres', glyph: '人', label: 'Membres', hint: 'Comptes, cercles, villages' },
+  // la fiche d'un élève (/conclave/suivi/eleve/…) reste rangée sous le tableau de suivi
+  {
+    to: '/conclave/suivi',
+    glyph: '導',
+    label: 'Suivi des élèves',
+    hint: 'Village, MJ, sceau en cours',
+    match: (path: string) => path.startsWith('/conclave/suivi') && !path.startsWith('/conclave/suivi/fiches'),
+  },
+  { to: '/conclave/suivi/fiches', glyph: '師', label: 'Fiches des MJ', hint: 'Narrations et sceaux validés' },
   { to: '/conclave/slots', glyph: '枠', label: 'Slots', hint: 'Places par village' },
   { to: '/conclave/sceaux', glyph: '巻', label: 'Éditeur de sceaux', hint: 'Fiches & kanjis' },
   { to: '/conclave/demandes', glyph: '願', label: 'Demandes', hint: 'Sceaux proposés' },
@@ -187,8 +197,11 @@ const CONCLAVE_LINKS = [
   { to: '/conclave/journal', glyph: '録', label: 'Journal', hint: 'Historique des actions' },
 ];
 
+type ConclaveLink = { to: string; glyph: string; label: string; hint: string; end?: boolean; match?: (path: string) => boolean };
+
 function ConclaveNav() {
   const { requestsPending, suggestionsNew, activeTrames } = useSession();
+  const { pathname } = useLocation();
   return (
     <nav className="nav nav--conclave" aria-label="Console du Conclave">
       <div className="nav__path">
@@ -196,9 +209,13 @@ function ConclaveNav() {
         <p className="nav__conclave-title">Le Conclave</p>
       </div>
       <ul className="conclave-links">
-        {CONCLAVE_LINKS.map((l) => (
+        {(CONCLAVE_LINKS as ConclaveLink[]).map((l) => (
           <li key={l.to}>
-            <NavLink to={l.to} end={l.end} className={({ isActive }) => `conclave-link${isActive ? ' is-active' : ''}`}>
+            <NavLink
+              to={l.to}
+              end={l.end}
+              className={({ isActive }) => `conclave-link${(l.match ? l.match(pathname) : isActive) ? ' is-active' : ''}`}
+            >
               <span className="conclave-link__glyph">{l.glyph}</span>
               <span className="conclave-link__text">
                 <b>{l.label}</b>

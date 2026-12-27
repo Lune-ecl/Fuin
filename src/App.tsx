@@ -13,9 +13,13 @@ import Account from './pages/Account';
 import MySeals from './pages/MySeals';
 import Translator from './pages/Translator';
 import Suggestions from './pages/Suggestions';
+import SealFinder from './pages/SealFinder';
 import Dashboard from './pages/conclave/Dashboard';
 import Members from './pages/conclave/Members';
 import Slots from './pages/conclave/Slots';
+import Suivi from './pages/conclave/Suivi';
+import SuiviMj from './pages/conclave/SuiviMj';
+import SuiviEleve from './pages/conclave/SuiviEleve';
 import { EditorList, PageEditor } from './pages/conclave/Editor';
 import Categories from './pages/conclave/Categories';
 import Journal from './pages/conclave/Journal';
@@ -85,6 +89,7 @@ export default function App() {
                 <Route path="mon-compte/sceaux" element={<MySeals />} />
                 <Route path="demandes" element={<Requests />} />
                 <Route path="suggestions" element={<Suggestions />} />
+                <Route path="autre/retrouver-un-sceau" element={<SealFinder />} />
                 <Route path="trame/:id" element={<Trame />} />
                 <Route
                   path="conclave"
@@ -96,6 +101,9 @@ export default function App() {
                 >
                   <Route index element={<Dashboard />} />
                   <Route path="membres" element={<Members />} />
+                  <Route path="suivi" element={<Suivi />} />
+                  <Route path="suivi/fiches" element={<SuiviMj />} />
+                  <Route path="suivi/eleve/:id" element={<SuiviEleve />} />
                   <Route path="slots" element={<Slots tab="suivi" />} />
                   <Route path="slots/catalogue" element={<Slots tab="catalogue" />} />
                   <Route path="slots/configuration" element={<Slots tab="config" />} />

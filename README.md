@@ -11,11 +11,29 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   kanjis, icône, règles, statut de slot et sceaux liés.
 - **Recherche** instantanée (Ctrl K / ⌘ K) par nom, catégorie ou kanji, limitée à ton cercle.
 - **Console du Conclave** (`/conclave`) :
-  - **Membres** : inscrire un shinobi (prénom, nom RP, cercle, mot de passe généré ou choisi), changer son
-    cercle, le passer au Conclave, régénérer son mot de passe, le supprimer. Le mot de passe s'affiche
-    une seule fois avec un bouton « Copier le message complet » à envoyer au joueur.
-  - **Slots** : suivi des places par village (Ame, Konoha, Suna… modifiables), attribution / libération,
-    catalogue de tous les sceaux, configuration des quotas et notes internes.
+  - **Membres** : inscrire un shinobi (prénom, nom RP, cercle, village, MJ, mot de passe généré ou choisi),
+    changer son cercle ou son village, le passer au Conclave, régénérer son mot de passe, le supprimer. Le
+    mot de passe s'affiche une seule fois avec un bouton « Copier le message complet » à envoyer au joueur.
+    Le village d'un compte n'est visible que du Conclave : la base ne l'envoie jamais à un joueur.
+  - **Suivi des élèves** (`/conclave/suivi`) : le tableau de suivi des MJ, sur le modèle de leur tableur.
+    Une ligne par personne : nom, statut (actif, en pause, inactif), village, cercle, MJ, sceau en cours
+    et nombre de narrations sur ce sceau. Tout se modifie dans le tableau ; on ajoute et retire des
+    personnes à la main, avec ou sans compte sur le site. Un shinobi inscrit dans Membres y entre tout seul
+    avec le MJ choisi à l'inscription, et une ligne « sans compte » se relie à son compte quand il est
+    inscrit sous le même nom. Supprimer un compte garde sa ligne (en inactif) et son historique. Résumé
+    cliquable par village, MJ et statut ; chaque village et chaque MJ a sa couleur (réglable : villages
+    dans Slots, MJ dans sa fiche).
+  - **Fiches des MJ** (`/conclave/suivi/fiches`) : « Voir ma fiche » liste les élèves du MJ connecté avec
+    les boutons « Narration validée » (+1), « Narration compte double » (+2) et « Sceau validé ». Chaque
+    clic peut être annulé depuis le message qui s'affiche. « Voir celle des autres » montre les fiches des
+    autres MJ avec les mêmes boutons, mais chaque action demande une confirmation. Les sceaux déjà validés
+    s'ajoutent à la main avec leur nombre de narrations.
+  - **Fiche d'un élève** (`/conclave/suivi/eleve/…`) : sceaux validés, narrations par sceau (historique
+    daté et signé du MJ, corrigeable), sceaux laissés de côté, slots, notes des MJ. Les joueurs n'ont
+    jamais accès à leur fiche ni au tableau.
+  - **Slots** : suivi des places par village (Ame, Kiri, Konoha, Suna… modifiables, chacun avec sa
+    couleur), attribution / libération, catalogue de tous les sceaux, configuration des quotas et notes
+    internes.
   - **Éditeur de sceaux** : création et modification des fiches (Markdown avec aperçu en direct, encadrés,
     tableaux, icône SVG, badge MJ, brouillons invisibles des joueurs, cercle minimum par fiche).
   - **Créateur de sceau** (dans l'éditeur) : le visuel d'un sceau se compose en cliquant sur une bibliothèque
@@ -67,8 +85,11 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   « Ouvrir la trame » fait apparaître une page temporaire dans le menu des joueurs ; « Terminer la trame »
   la retire. Toutes les réponses sont vérifiées par la base, et les rolls y sont tirés. Suivi en direct
   des réponses, des rolls et des résolutions. Aides : tables de roll modifiables et déchiffreur de kanjis.
+- **Retrouver un sceau** (`/autre/retrouver-un-sceau`, tous les membres) : on écrit ou colle des kanjis,
+  même au milieu d'un texte, et la page liste les sceaux dont la formule les contient, du plus proche au
+  moins proche, avec le sens de chaque kanji. Chacun ne retrouve que les sceaux de son cercle.
 - **Catégorie « Autre »** (tout en haut du sommaire, bloc rouge qui s'ouvre au clic) : demande de création
-  de sceau, traducteur de kanjis, sceaux maîtrisés et suggestions. Elle reste ouverte ou fermée d'une visite à
+  de sceau, traducteur de kanjis, retrouver un sceau, sceaux maîtrisés et suggestions. Elle reste ouverte ou fermée d'une visite à
   l'autre, et s'ouvre d'office quand on est sur une de ses pages.
 - **Suggestions pour le site** (`/suggestions`) : chaque membre propose une fonctionnalité, une fiche, une
   idée de trame ou signale un problème. Les autres peuvent la soutenir ; le Conclave lui donne un statut
@@ -170,6 +191,7 @@ fois, mais le relancer ne casse rien).
 - `013_traducteur.sql` : réserve l'adresse `/traducteur` (aucune fiche ne peut la prendre) et retire la fonction d'une première version du traducteur si elle a été installée. Le traducteur lui-même n'a pas besoin de la base.
 - `014_suggestions_et_mini_jeux.sql` : page Suggestions (proposer, soutenir, réponse et statut du Conclave) et sept mini-jeux de plus dans les trames, vérifiés par la base : verrou à cercles, résonance du sceau, flux de chakra, suite logique, mémoire du sceau, l'intrus et code du Conclave. Réserve aussi les adresses `/suggestions` et `/autre`.
 - `015_maitrise_privee_et_passerelle.sql` : les sceaux maîtrisés deviennent privés (plus de « Maîtrisé par » sur la fiche, plus de compte dans la page Membres, plus de ligne dans le journal, les anciennes sont effacées) ; le sommaire reçoit les coches du shinobi connecté pour la coche verte. Crée la catégorie **Passerelle du 2ème au 3ème cercle** entre le deuxième et le troisième cercle et y range la fiche du désenclavement. Le site marche aussi avant cette migration (la coche verte s'affiche quand même), mais le Conclave voit encore les coches tant qu'elle n'est pas passée.
+- `016_tableau_de_suivi.sql` : tableau de suivi des élèves et fiches des MJ (statut, MJ, sceau en cours, narrations simples ou doubles, sceaux validés, notes), village de chaque compte (visible du Conclave seulement) et couleur des villages et des MJ. Chaque shinobi déjà inscrit (hors Conclave) entre dans le tableau, en actif et sans MJ. Les lignes venues d'un tableur s'ajoutent avec un fichier d'import privé, jamais publié dans le dépôt.
 
 ### 5. Base toujours éveillée
 

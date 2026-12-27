@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { api, ApiError, type AdminMember } from '../../lib/api';
+import { Link } from 'react-router-dom';
+import { api, ApiError, type AdminMember, type SuiviOptions } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { circleLabel, initials, normalize, RANKS, timeAgo } from '../../lib/format';
 import { copyToClipboard, Empty, ErrorState, Loader, Modal, RankPicker, Toggle, useConfirm, useToast } from '../../components/ui';
+import { villageStyle } from './suiviKit';
 
 function generatePassword(): string {
   const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -75,13 +77,22 @@ function CredentialsModal({ creds, onClose }: { creds: Credentials | null; onClo
   );
 }
 
-function CreateMember({ onCreated }: { onCreated: (c: Credentials) => void }) {
+function CreateMember({ onCreated, options }: { onCreated: (c: Credentials) => void; options: SuiviOptions | null }) {
   const toast = useToast();
   const [prenom, setPrenom] = useState('');
   const [nom, setNom] = useState('');
   const [rank, setRank] = useState(1);
   const [conclave, setConclave] = useState(false);
   const [password, setPassword] = useState('');
+  const [villageId, setVillageId] = useState<number | null>(null);
+  const [mjId, setMjId] = useState<string | null>(null);
+  const [mjTouched, setMjTouched] = useState(false);
+
+  const pickVillage = (id: number | null) => {
+    setVillageId(id);
+    // MJ proposé : celui qui suit le plus d'élèves de ce village
+    if (!mjTouched && options) setMjId(id ? options.village_mj[String(id)] ?? null : null);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,14 +101,24 @@ function CreateMember({ onCreated }: { onCreated: (c: Credentials) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.memberCreate(prenom, nom, rank, conclave, password.trim() || null);
-      toast(`${r.member.display_name} a désormais accès aux archives du Conclave`);
+      const r = await api.memberCreate(prenom, nom, rank, conclave, password.trim() || null, {
+        villageId,
+        mjId: conclave ? null : mjId,
+      });
+      toast(
+        r.suivi_id
+          ? `${r.member.display_name} est inscrit et ajouté au tableau de suivi`
+          : `${r.member.display_name} a désormais accès aux archives du Conclave`,
+      );
       onCreated({ prenom: r.member.prenom, nom: r.member.nom, password: r.password, title: `${r.member.display_name} est inscrit` });
       setPrenom('');
       setNom('');
       setPassword('');
       setConclave(false);
       setRank(1);
+      setVillageId(null);
+      setMjId(null);
+      setMjTouched(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -142,6 +163,45 @@ function CreateMember({ onCreated }: { onCreated: (c: Credentials) => void }) {
           </label>
           <Toggle checked={conclave} onChange={setConclave} label="Membre du Conclave" hint="Accès total + console" />
         </div>
+        {options && (
+          <div className="field-row">
+            <label className="field">
+              <span>Village</span>
+              <select value={villageId ?? ''} onChange={(e) => pickVillage(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Sans village</option>
+                {options.villages.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!conclave && (
+              <label className="field">
+                <span>MJ qui s’occupe de lui</span>
+                <select
+                  value={mjId ?? ''}
+                  onChange={(e) => {
+                    setMjTouched(true);
+                    setMjId(e.target.value || null);
+                  }}
+                >
+                  <option value="">Sans MJ pour l’instant</option>
+                  {options.mjs
+                    .filter((m) => m.is_conclave)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {options && !conclave && (
+          <p className="muted small">Il entre tout seul dans le tableau de suivi. Son village n’est jamais montré aux joueurs.</p>
+        )}
         {error && <p className="form-error">{error}</p>}
         <div className="form-actions">
           <button type="submit" className="btn btn--red" disabled={busy}>
@@ -153,12 +213,23 @@ function CreateMember({ onCreated }: { onCreated: (c: Credentials) => void }) {
   );
 }
 
-function EditModal({ member, onClose, onSaved }: { member: AdminMember | null; onClose: () => void; onSaved: () => void }) {
+function EditModal({
+  member,
+  options,
+  onClose,
+  onSaved,
+}: {
+  member: AdminMember | null;
+  options: SuiviOptions | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const toast = useToast();
   const [prenom, setPrenom] = useState('');
   const [nom, setNom] = useState('');
   const [rank, setRank] = useState(1);
   const [conclave, setConclave] = useState(false);
+  const [villageId, setVillageId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -168,6 +239,7 @@ function EditModal({ member, onClose, onSaved }: { member: AdminMember | null; o
       setNom(member.nom);
       setRank(member.rank);
       setConclave(member.is_conclave);
+      setVillageId(member.village_id ?? null);
       setError(null);
     }
   }, [member]);
@@ -180,6 +252,7 @@ function EditModal({ member, onClose, onSaved }: { member: AdminMember | null; o
     setError(null);
     try {
       await api.memberUpdate(member.id, prenom, nom, rank, conclave);
+      if (options && villageId !== (member.village_id ?? null)) await api.memberVillage(member.id, villageId);
       toast('Fiche du shinobi mise à jour');
       onSaved();
       onClose();
@@ -207,6 +280,19 @@ function EditModal({ member, onClose, onSaved }: { member: AdminMember | null; o
           <span>Cercle</span>
           <RankPicker value={rank} onChange={setRank} name="edit-rank" />
         </div>
+        {options && (
+          <label className="field">
+            <span>Village (jamais montré aux joueurs)</span>
+            <select value={villageId ?? ''} onChange={(e) => setVillageId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Sans village</option>
+              {options.villages.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <Toggle
           checked={conclave}
           onChange={setConclave}
@@ -227,7 +313,7 @@ function EditModal({ member, onClose, onSaved }: { member: AdminMember | null; o
   );
 }
 
-type Filter = 'all' | 'conclave' | 'inactive' | `r${number}`;
+type Filter = 'all' | 'conclave' | 'inactive' | `r${number}` | `v${number}` | 'v-none';
 
 export default function Members() {
   const toast = useToast();
@@ -239,6 +325,8 @@ export default function Members() {
   const [filter, setFilter] = useState<Filter>('all');
   const [creds, setCreds] = useState<Credentials | null>(null);
   const [editing, setEditing] = useState<AdminMember | null>(null);
+  // villages et MJ (absents tant que la migration 016 n'est pas lancée : les champs restent cachés)
+  const [options, setOptions] = useState<SuiviOptions | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -247,6 +335,10 @@ export default function Members() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
+    api
+      .suiviOptions()
+      .then(setOptions)
+      .catch(() => setOptions(null));
   }, []);
   useEffect(() => {
     void load();
@@ -259,6 +351,8 @@ export default function Members() {
       if (nq && !normalize(m.display_name).includes(nq)) return false;
       if (filter === 'conclave') return m.is_conclave;
       if (filter === 'inactive') return !m.active;
+      if (filter === 'v-none') return m.village_id == null;
+      if (filter.startsWith('v')) return m.village_id === Number(filter.slice(1));
       if (filter.startsWith('r')) return !m.is_conclave && m.rank === Number(filter.slice(1));
       return true;
     });
@@ -309,7 +403,9 @@ export default function Members() {
   const remove = async (m: AdminMember) => {
     const ok = await confirm({
       title: `Supprimer ${m.display_name} ?`,
-      text: `Son compte et ses ${m.slots} place(s) de slot seront effacés. Cette action est définitive.`,
+      text: `Son compte et ses ${m.slots} place(s) de slot seront effacés. Cette action est définitive.${
+        m.suivi_id ? ' Sa ligne du tableau de suivi reste, marquée inactive et sans compte.' : ''
+      }`,
       confirm: 'Supprimer',
       danger: true,
     });
@@ -338,6 +434,7 @@ export default function Members() {
       </header>
 
       <CreateMember
+        options={options}
         onCreated={(c) => {
           setCreds(c);
           void load();
@@ -363,6 +460,24 @@ export default function Members() {
             </button>
           ))}
         </div>
+        {options && options.villages.length > 0 && (
+          <div className="chips chips--tight" aria-label="Filtrer par village">
+            {options.villages.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                className={`chip chip--color${filter === `v${v.id}` ? ' is-picked' : ''}`}
+                style={villageStyle(v)}
+                onClick={() => setFilter(filter === `v${v.id}` ? 'all' : `v${v.id}`)}
+              >
+                {v.name} <b>{list.filter((m) => m.village_id === v.id).length}</b>
+              </button>
+            ))}
+            <button type="button" className={`chip${filter === 'v-none' ? ' is-on' : ''}`} onClick={() => setFilter(filter === 'v-none' ? 'all' : 'v-none')}>
+              Sans village <b>{list.filter((m) => m.village_id == null).length}</b>
+            </button>
+          </div>
+        )}
 
         {shown.length === 0 ? (
           <Empty glyph="人">Aucun shinobi ne correspond.</Empty>
@@ -375,6 +490,16 @@ export default function Members() {
                   <b>
                     {m.display_name}
                     {m.is_me && <span className="tag tag--ghost">toi</span>}
+                    {options &&
+                      m.village_id != null &&
+                      (() => {
+                        const v = options.villages.find((x) => x.id === m.village_id);
+                        return v ? (
+                          <span className="vpill vpill--sm" style={villageStyle(v)}>
+                            {v.name}
+                          </span>
+                        ) : null;
+                      })()}
                   </b>
                   <small>
                     {m.is_conclave && <span className="tag tag--red">Conclave</span>}
@@ -386,6 +511,11 @@ export default function Members() {
                       <span>Connexion : {timeAgo(m.last_login_at)}</span>
                     )}
                     {m.slots > 0 && <span>· {m.slots} slot(s)</span>}
+                    {m.suivi_id != null && (
+                      <Link to={`/conclave/suivi/eleve/${m.suivi_id}`} className="member__fiche">
+                        · fiche de suivi
+                      </Link>
+                    )}
                   </small>
                 </div>
                 <div className="member__rank">
@@ -423,6 +553,7 @@ export default function Members() {
       <CredentialsModal creds={creds} onClose={() => setCreds(null)} />
       <EditModal
         member={editing}
+        options={options}
         onClose={() => setEditing(null)}
         onSaved={async () => {
           await load();
