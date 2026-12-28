@@ -4072,7 +4072,7 @@ insert into fuin.categories(slug, name, glyph, tagline, min_rank, conclave_only,
   ('archives-instables', 'Archives instables', '呪', 'Propositions de sceaux en cours d’examen.', 1, false, false, 10)
 on conflict (slug) do nothing;
 
-insert into fuin.villages(name, position, color) values ('Ame', 1, '#8b5cf6'), ('Konoha', 2, '#24894d'), ('Suna', 3, '#e2b84c')
+insert into fuin.villages(name, position, color) values ('Nukenin', 1, '#8b5cf6'), ('Konoha', 2, '#24894d'), ('Suna', 3, '#e2b84c')
 on conflict (name) do nothing;
 
 -- les villages sans couleur prennent la leur (Ame en violet, Kiri en bleu, les autres une couleur libre)

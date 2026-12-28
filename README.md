@@ -35,7 +35,7 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
     s'il les décoche ; « Confirmer » les garde sur la fiche même après une décoche. Si le joueur coche
     son sceau en cours, la fiche l'indique sans toucher au sceau, et sa validation par le MJ réunit les
     deux lignes.
-  - **Slots** : suivi des places par village (Ame, Kiri, Konoha, Suna… modifiables, chacun avec sa
+  - **Slots** : suivi des places par village (Nukenin, Kiri, Konoha, Suna… modifiables, chacun avec sa
     couleur), attribution / libération, catalogue de tous les sceaux, configuration des quotas et notes
     internes.
   - **Éditeur de sceaux** : création et modification des fiches (Markdown avec aperçu en direct, encadrés,
