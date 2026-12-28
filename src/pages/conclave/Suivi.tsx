@@ -278,6 +278,11 @@ function SealCell({
               slot ?
             </span>
           )}
+          {cur.player_checked && (
+            <span className="tag tag--ok" title="Le joueur l’a coché dans ses sceaux maîtrisés">
+              ✓
+            </span>
+          )}
         </>
       ) : (
         <span>Choisir le sceau…</span>
@@ -311,7 +316,7 @@ function Row({
           {row.account === 'inactive' && <span className="tag tag--warn">compte non activé</span>}
           {row.is_conclave && <span className="tag tag--red">Conclave</span>}
           {row.validated.length > 0 && (
-            <span title={row.validated.map((v) => v.title).join(' · ')}>
+            <span title={row.validated.map((v) => (v.source === 'joueur' ? `${v.title} (coché par le joueur)` : v.title)).join(' · ')}>
               {row.validated.length} validé{row.validated.length > 1 ? 's' : ''}
             </span>
           )}

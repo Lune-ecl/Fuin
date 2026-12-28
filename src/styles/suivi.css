@@ -587,6 +587,17 @@
   color: #2fd47a;
 }
 
+/* sceau coché par le joueur, pas encore confirmé par un MJ */
+.seal-chip--checked {
+  border-style: dashed;
+  background: transparent;
+}
+
+.seal-chip--checked small {
+  font-weight: 500;
+  color: var(--mut);
+}
+
 .mj-off {
   margin: 16px 0 0;
   text-align: center;
@@ -688,6 +699,12 @@
   max-width: 520px;
 }
 
+.fiche-checked {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  color: #8af0b8;
+}
+
 .fiche-seal-edit p {
   margin: 6px 0 0;
 }
@@ -743,6 +760,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+/* sceau coché par le joueur : liseré pointillé tant qu'un MJ ne l'a pas confirmé */
+.fiche-seals li.is-checked .fiche-seals__title {
+  padding-left: 10px;
+  border-left: 2px dashed rgba(47, 212, 122, 0.55);
 }
 
 .fiche-seals__title a {

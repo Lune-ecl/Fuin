@@ -94,6 +94,7 @@ export default function SuiviEleve() {
   const { row, options, seals } = data;
   const cur = seals.find((s) => s.state === 'en_cours') ?? null;
   const done = seals.filter((s) => s.state === 'valide');
+  const checked = done.filter((s) => s.source === 'joueur').length;
   const aside = seals.filter((s) => s.state === 'abandonne');
   const mj = options.mjs.find((m) => m.id === row.mj_id) ?? null;
   const busy = actions.busy === row.id;
@@ -123,12 +124,19 @@ export default function SuiviEleve() {
   const removeSeal = async (s: SuiviFicheSeal) => {
     const ok = await confirm({
       title: `Retirer « ${s.title} » de sa fiche ?`,
-      text: `Le sceau et ses ${narr(s.narrations)} sont effacés de la fiche.`,
+      text:
+        s.source === 'joueur' && s.state === 'valide'
+          ? `Le sceau quitte la fiche, mais ${row.name} le garde coché dans ses sceaux maîtrisés. S’il le décoche puis le recoche, il reviendra ici.`
+          : `Le sceau et ses ${narr(s.narrations)} sont effacés de la fiche.`,
       confirm: 'Retirer',
       danger: true,
     });
     if (ok) await sealAction(() => api.suiviSealDelete(s.id), 'Sceau retiré de la fiche');
   };
+
+  // un sceau coché par le joueur devient un sceau validé par un MJ : il ne dépend plus de la coche
+  const confirmChecked = (s: SuiviFicheSeal) =>
+    sealAction(() => api.suiviSealSave({ id: s.id, source: 'mj' }), `${s.title} confirmé : il reste sur la fiche même si le joueur le décoche`);
 
   const removeRow = async () => {
     const ok = await confirm({
@@ -282,6 +290,7 @@ export default function SuiviEleve() {
               <b>{seen(cur)}</b> <span className="narr-badge">{narr(cur.narrations)}</span>{' '}
               <small className="muted">commencé le {formatDate(cur.started_at)}</small>
             </p>
+            {cur.player_checked && <p className="fiche-checked">✓ {row.name} l’a déjà coché dans ses sceaux maîtrisés.</p>}
             {row.current?.slotted && !row.current.has_slot && (
               <p className="notice notice--warn">
                 Ce sceau demande un slot et aucun n’est attribué à {row.name}. <Link to="/conclave/slots">Voir les slots</Link>
@@ -337,24 +346,47 @@ export default function SuiviEleve() {
             + Ajouter un sceau validé
           </button>
         </div>
+        {checked > 0 && (
+          <p className="muted small">
+            {checked === 1 ? '1 sceau coché' : `${checked} sceaux cochés`} par {row.name} dans ses sceaux maîtrisés, sans validation d’un MJ.
+            « Confirmer » le garde sur la fiche même s’il le décoche ensuite.
+          </p>
+        )}
         {done.length === 0 ? (
-          <p className="muted">Aucun sceau validé pour l’instant.</p>
+          <p className="muted">Aucun sceau validé pour l’instant. Ceux que le joueur coche dans ses sceaux maîtrisés arrivent ici.</p>
         ) : (
           <ul className="fiche-seals">
             {done.map((s) => (
-              <li key={s.id}>
+              <li key={s.id} className={s.source === 'joueur' ? 'is-checked' : undefined}>
                 <div className="fiche-seals__title">
                   <b>{seen(s)}</b>
                   <small className="muted">
-                    validé le {formatDate(s.validated_at)}
-                    {s.validated_by ? ` par ${s.validated_by}` : ''}
+                    {s.source === 'joueur' ? (
+                      <>coché par le joueur le {formatDate(s.validated_at)}</>
+                    ) : (
+                      <>
+                        validé le {formatDate(s.validated_at)}
+                        {s.validated_by ? ` par ${s.validated_by}` : ''}
+                      </>
+                    )}
                   </small>
                 </div>
                 <CountEditor seal={s} onSave={(n) => void sealAction(() => api.suiviSealSave({ id: s.id, narrations: n }), 'Narrations corrigées')} />
                 <div className="fiche-seals__actions">
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => unvalidate(s)}>
-                    Annuler la validation
-                  </button>
+                  {s.source === 'joueur' ? (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm btn--ok"
+                      title="Le sceau reste sur la fiche même si le joueur le décoche"
+                      onClick={() => void confirmChecked(s)}
+                    >
+                      ✓ Confirmer
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => unvalidate(s)}>
+                      Annuler la validation
+                    </button>
+                  )}
                   <button type="button" className="icon-btn icon-btn--sm" aria-label={`Retirer ${s.title}`} title="Retirer de la fiche" onClick={() => removeSeal(s)}>
                     ×
                   </button>
@@ -373,7 +405,7 @@ export default function SuiviEleve() {
               <li key={s.id}>
                 <div className="fiche-seals__title">
                   <b>{seen(s)}</b>
-                  <small className="muted">commencé le {formatDate(s.started_at)}</small>
+                  <small className="muted">{s.source === 'joueur' ? 'décoché par le joueur' : `commencé le ${formatDate(s.started_at)}`}</small>
                 </div>
                 <span className="narr-badge">{narr(s.narrations)}</span>
                 <div className="fiche-seals__actions">

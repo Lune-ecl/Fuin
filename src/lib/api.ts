@@ -559,10 +559,16 @@ export interface SuiviCurrent extends SuiviSealRef {
   has_slot: boolean;
   started_at: string;
   last_at: string | null;
+  /** le joueur l'a coché dans ses sceaux maîtrisés (migration 017) */
+  player_checked?: boolean;
 }
+
+/** Qui a mis le sceau dans les validés : un MJ, ou le joueur en le cochant (migration 017) */
+export type SuiviSource = 'mj' | 'joueur';
 
 export interface SuiviValidated extends SuiviSealRef {
   validated_at: string | null;
+  source?: SuiviSource;
 }
 
 export interface SuiviRow {
@@ -643,6 +649,9 @@ export interface SuiviFicheSeal {
   started_at: string;
   validated_at: string | null;
   validated_by: string | null;
+  /** absent avant la migration 017 : tout vient alors d'un MJ */
+  source?: SuiviSource;
+  player_checked?: boolean;
   log: SuiviNarration[];
 }
 
@@ -679,6 +688,8 @@ export type SuiviSealPatch = {
   narrations?: number;
   validated_at?: string;
   state?: SuiviFicheSeal['state'];
+  /** 'mj' : un MJ confirme un sceau coché par le joueur */
+  source?: 'mj';
 };
 
 export interface AdminSeal {

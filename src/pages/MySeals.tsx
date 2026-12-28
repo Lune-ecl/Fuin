@@ -124,7 +124,12 @@ export default function MySeals() {
             ← Mon compte
           </Link>
           <h1>Mes sceaux maîtrisés</h1>
-          <p className="muted">Coche les sceaux que ton shinobi maîtrise : une coche verte apparaît devant leur nom dans le sommaire. Toi seul vois cette liste, ni le Conclave ni les autres shinobis n’y ont accès.</p>
+          <p className="muted">
+            Coche les sceaux que ton shinobi maîtrise : une coche verte apparaît devant leur nom dans le sommaire.{' '}
+            {member.is_conclave
+              ? 'Toi seul vois cette liste, ni le Conclave ni les autres shinobis n’y ont accès.'
+              : 'Chaque sceau coché s’ajoute aussi à ta fiche de suivi, que seuls les MJ du Conclave consultent. Les autres shinobis n’y ont pas accès.'}
+          </p>
         </div>
         <div className="mastery-total">
           <b>

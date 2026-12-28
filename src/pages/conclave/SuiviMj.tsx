@@ -98,6 +98,11 @@ function MjRow({
           <small className="muted">
             {cur.last_at ? `Dernière narration ${timeAgo(cur.last_at)}` : `Commencé ${timeAgo(cur.started_at)}`}
             {cur.slotted && !cur.has_slot && <span className="tag tag--warn">slot à attribuer</span>}
+            {cur.player_checked && (
+              <span className="tag tag--ok" title="Le joueur l’a coché dans ses sceaux maîtrisés">
+                coché par le joueur
+              </span>
+            )}
           </small>
         )}
       </div>
@@ -136,10 +141,11 @@ function MjRow({
         {row.validated.map((v) => (
           <span
             key={v.id}
-            className="seal-chip"
-            title={`${narr(v.narrations)}${v.validated_at ? ` · validé le ${formatDate(v.validated_at)}` : ''}`}
+            className={`seal-chip${v.source === 'joueur' ? ' seal-chip--checked' : ''}`}
+            title={`${narr(v.narrations)}${v.validated_at ? ` · ${v.source === 'joueur' ? 'coché par le joueur' : 'validé'} le ${formatDate(v.validated_at)}` : ''}`}
           >
             {v.title}
+            {v.source === 'joueur' && <small> · coché</small>}
           </span>
         ))}
         <button type="button" className="link-btn" onClick={onAddValidated}>

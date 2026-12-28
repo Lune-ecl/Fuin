@@ -30,7 +30,11 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
     s'ajoutent à la main avec leur nombre de narrations.
   - **Fiche d'un élève** (`/conclave/suivi/eleve/…`) : sceaux validés, narrations par sceau (historique
     daté et signé du MJ, corrigeable), sceaux laissés de côté, slots, notes des MJ. Les joueurs n'ont
-    jamais accès à leur fiche ni au tableau.
+    jamais accès à leur fiche ni au tableau. Les sceaux qu'un joueur coche dans « Mes sceaux maîtrisés »
+    arrivent dans ses sceaux validés, marqués « coché par le joueur » (liseré pointillé), et repartent
+    s'il les décoche ; « Confirmer » les garde sur la fiche même après une décoche. Si le joueur coche
+    son sceau en cours, la fiche l'indique sans toucher au sceau, et sa validation par le MJ réunit les
+    deux lignes.
   - **Slots** : suivi des places par village (Ame, Kiri, Konoha, Suna… modifiables, chacun avec sa
     couleur), attribution / libération, catalogue de tous les sceaux, configuration des quotas et notes
     internes.
@@ -48,8 +52,9 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
   attente ; le Conclave la valide ou la refuse avec une explication, et peut en faire une fiche brouillon.
 - **Mes sceaux maîtrisés** (`/mon-compte/sceaux`) : chaque shinobi coche les sceaux qu'il maîtrise, sur la
   fiche du sceau ou cercle par cercle. Une petite coche verte s'affiche aussitôt à gauche de leur nom dans
-  le sommaire. Ces coches sont **privées** : seul le shinobi les voit, ni le Conclave ni les autres joueurs
-  (la base ne les envoie qu'à lui).
+  le sommaire. Les autres joueurs ne voient jamais ces coches. Celles d'un joueur s'ajoutent à sa fiche de
+  suivi, que seul le Conclave consulte (la page le lui dit). Celles d'un membre du Conclave restent
+  visibles de lui seul : elles ne vont sur aucune fiche.
 - **Passerelle du 2ème au 3ème cercle** : catégorie rangée entre le deuxième et le troisième cercle, qui
   contient le désenclavement. Elle s'ouvre au 3ème cercle comme avant (réglable dans Conclave → Catégories) ;
   l'adresse de la fiche ne change pas (`/troisieme-cercle/desenclavement`), les liens existants marchent.
@@ -185,13 +190,14 @@ fois, mais le relancer ne casse rien).
 - `007_memorial.sql` : page **Mémorial des maîtres** dans Fondations (Grands Maîtres et Maîtres avec portrait, titre, statut et histoire), gérée par le Conclave directement sur la page.
 - `008_trames_reservees.sql` : trames réservées à des shinobi choisis (eux seuls et le Conclave les voient) et réussite critique qui brise deux verrous au désenclavement.
 - `009_demandes_et_fiches_des_maitres.sql` : demandes de création de sceau modifiables, annulables (elles redeviennent des brouillons, invisibles du Conclave) et renvoyables ; au mémorial, chaque fiche peut être liée à un shinobi qui modifie lui-même son portrait, son titre et son histoire (liaison automatique par le nom).
-- `010_sceaux_maitrises.sql` : les demandes de création de sceau s'ouvrent au 3ème cercle ; chaque shinobi coche les sceaux qu'il maîtrise (sur la fiche ou dans « Mes sceaux maîtrisés »). Depuis la 015, ces coches ne sont plus visibles du Conclave.
+- `010_sceaux_maitrises.sql` : les demandes de création de sceau s'ouvrent au 3ème cercle ; chaque shinobi coche les sceaux qu'il maîtrise (sur la fiche ou dans « Mes sceaux maîtrisés »). Depuis la 015, le Conclave ne les voit plus sur la fiche du sceau ; depuis la 017, celles des joueurs arrivent sur leur fiche de suivi.
 - `011_trames_epreuves.sql` : trames plus complètes. Chaque étape a ses propres essais ; au désenclavement, le Conclave choisit le nombre de cercles à désenclaver (1 à 10) et le nombre d'essais (fixe ou selon le cercle). Nouvelles épreuves : kanjis manquants, mise en situation, énigme, question à choix, ordre des kanjis, associations et épreuve validée par le Conclave. Trames de test visibles du Conclave seulement.
 - `012_rolls_d_etude.sql` : rolls d'étude dans les trames. Le joueur lance un roll (table de déchiffrement) pour comprendre le sens d'un kanji (même d'un kanji manquant, sans le voir) ou découvrir l'indice suivant ; le Conclave écrit les sens et les indices, et choisit le nombre de rolls par étape.
 - `013_traducteur.sql` : réserve l'adresse `/traducteur` (aucune fiche ne peut la prendre) et retire la fonction d'une première version du traducteur si elle a été installée. Le traducteur lui-même n'a pas besoin de la base.
 - `014_suggestions_et_mini_jeux.sql` : page Suggestions (proposer, soutenir, réponse et statut du Conclave) et sept mini-jeux de plus dans les trames, vérifiés par la base : verrou à cercles, résonance du sceau, flux de chakra, suite logique, mémoire du sceau, l'intrus et code du Conclave. Réserve aussi les adresses `/suggestions` et `/autre`.
 - `015_maitrise_privee_et_passerelle.sql` : les sceaux maîtrisés deviennent privés (plus de « Maîtrisé par » sur la fiche, plus de compte dans la page Membres, plus de ligne dans le journal, les anciennes sont effacées) ; le sommaire reçoit les coches du shinobi connecté pour la coche verte. Crée la catégorie **Passerelle du 2ème au 3ème cercle** entre le deuxième et le troisième cercle et y range la fiche du désenclavement. Le site marche aussi avant cette migration (la coche verte s'affiche quand même), mais le Conclave voit encore les coches tant qu'elle n'est pas passée.
 - `016_tableau_de_suivi.sql` : tableau de suivi des élèves et fiches des MJ (statut, MJ, sceau en cours, narrations simples ou doubles, sceaux validés, notes), village de chaque compte (visible du Conclave seulement) et couleur des villages et des MJ. Chaque shinobi déjà inscrit (hors Conclave) entre dans le tableau, en actif et sans MJ. Les lignes venues d'un tableur s'ajoutent avec un fichier d'import privé, jamais publié dans le dépôt.
+- `017_maitrises_sur_la_fiche.sql` : les sceaux qu'un joueur coche « je maîtrise » arrivent dans les sceaux validés de sa fiche de suivi, marqués « coché par le joueur », et repartent s'il les décoche. Un MJ peut les confirmer. Les coches des membres du Conclave ne vont sur aucune fiche. Au premier passage, les coches déjà faites arrivent sur les fiches. Avant cette migration, le site marche aussi, mais les coches ne vont pas sur les fiches.
 
 ### 5. Base toujours éveillée
 

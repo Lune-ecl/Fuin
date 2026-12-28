@@ -3193,6 +3193,137 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ---------------------------------------------------------------------
+--  Coches → fiche de suivi
+-- ---------------------------------------------------------------------
+-- Un sceau coché (p_on) ou décoché par un joueur : sa fiche de suivi suit.
+-- Coché : il entre dans ses sceaux validés, marqué « coché par le joueur », sauf s'il y est
+-- déjà ou s'il est son sceau en cours (le MJ garde la main sur un apprentissage en cours).
+-- Un sceau laissé de côté revient avec ses narrations.
+-- Décoché : la ligne « coché par le joueur » repart, ou reste de côté si elle a des narrations.
+create or replace function fuin.suivi_mastery_sync(p_member_id uuid, p_page_id integer, p_on boolean)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_member fuin.members;
+  v_sid    integer;
+  v_page   fuin.pages;
+  v_at     timestamptz;
+  x        fuin.suivi_seals;
+begin
+  select * into v_member from fuin.members where id = p_member_id;
+  if v_member.id is null or v_member.is_conclave then return; end if;
+  select id into v_sid from fuin.suivi where member_id = p_member_id;
+  if v_sid is null then return; end if;
+  if p_on then
+    select * into v_page from fuin.pages where id = p_page_id and kind = 'seal';
+    if v_page.id is null then return; end if;
+    if exists (select 1 from fuin.suivi_seals y
+                where y.suivi_id = v_sid and y.page_id = p_page_id and y.state in ('valide', 'en_cours')) then
+      return;
+    end if;
+    v_at := coalesce((select w.created_at from fuin.masteries w where w.member_id = p_member_id and w.page_id = p_page_id), now());
+    -- un sceau laissé de côté (recoché, ou commencé avec un MJ) revient avec ses narrations
+    select * into x from fuin.suivi_seals y
+     where y.suivi_id = v_sid and y.page_id = p_page_id and y.state = 'abandonne'
+     order by (y.source = 'joueur') desc, y.started_at desc, y.id desc limit 1;
+    if x.id is not null then
+      update fuin.suivi_seals
+         set state = 'valide', source = 'joueur', validated_at = v_at, validated_by = null
+       where id = x.id;
+    else
+      insert into fuin.suivi_seals(suivi_id, page_id, label, state, started_at, validated_at, source)
+      values (v_sid, p_page_id, coalesce(nullif(left(btrim(v_page.title), 160), ''), 'Sceau ' || p_page_id),
+              'valide', v_at, v_at, 'joueur');
+    end if;
+  else
+    for x in select * from fuin.suivi_seals y
+              where y.suivi_id = v_sid and y.page_id = p_page_id and y.state = 'valide' and y.source = 'joueur' loop
+      if x.extra = 0 and not exists (select 1 from fuin.suivi_narrations n where n.seal_id = x.id) then
+        delete from fuin.suivi_seals where id = x.id;
+      else
+        update fuin.suivi_seals set state = 'abandonne', validated_at = null, validated_by = null where id = x.id;
+      end if;
+    end loop;
+  end if;
+  update fuin.suivi set updated_at = now() where id = v_sid;
+end $$;
+
+-- Tous les sceaux cochés d'un compte (quand il entre dans le tableau de suivi)
+create or replace function fuin.suivi_mastery_sync_all(p_member_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare r record;
+begin
+  for r in select w.page_id from fuin.masteries w where w.member_id = p_member_id order by w.created_at, w.page_id loop
+    perform fuin.suivi_mastery_sync(p_member_id, r.page_id, true);
+  end loop;
+end $$;
+
+-- Sur une fiche, un sceau validé par un MJ absorbe la ligne « coché par le joueur » du même
+-- sceau (ses éventuelles narrations passent sur la ligne du MJ)
+create or replace function fuin.suivi_absorb_checked(p_suivi_id integer) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare r record;
+begin
+  for r in
+    select y.id as checked_id, y.extra as checked_extra,
+           (select min(z.id) from fuin.suivi_seals z
+             where z.suivi_id = p_suivi_id and z.page_id = y.page_id
+               and z.state = 'valide' and z.source = 'mj') as keep_id
+      from fuin.suivi_seals y
+     where y.suivi_id = p_suivi_id and y.page_id is not null and y.state = 'valide' and y.source = 'joueur'
+  loop
+    continue when r.keep_id is null;
+    update fuin.suivi_narrations set seal_id = r.keep_id where seal_id = r.checked_id;
+    update fuin.suivi_seals set extra = extra + r.checked_extra where id = r.keep_id;
+    delete from fuin.suivi_seals where id = r.checked_id;
+  end loop;
+end $$;
+
+create or replace function fuin.masteries_to_suivi() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    perform fuin.suivi_mastery_sync(new.member_id, new.page_id, true);
+    return new;
+  end if;
+  perform fuin.suivi_mastery_sync(old.member_id, old.page_id, false);
+  return old;
+end $$;
+
+-- Origine d'un sceau validé : un MJ, ou la coche du joueur. Au premier passage,
+-- les coches déjà faites arrivent sur les fiches.
+do $$
+declare r record;
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'fuin' and table_name = 'suivi_seals' and column_name = 'source') then
+    alter table fuin.suivi_seals add column source text not null default 'mj';
+    alter table fuin.suivi_seals add constraint suivi_seals_source_check check (source in ('mj', 'joueur'));
+    for r in select distinct w.member_id from fuin.masteries w loop
+      perform fuin.suivi_mastery_sync_all(r.member_id);
+    end loop;
+  end if;
+end $$;
+
+drop trigger if exists masteries_to_suivi on fuin.masteries;
+create trigger masteries_to_suivi after insert or delete on fuin.masteries
+  for each row execute function fuin.masteries_to_suivi();
+
+-- Un sceau effacé du grimoire emporte les coches des joueurs : leurs lignes « coché par le joueur »
+-- partent avec lui, sauf celles où un MJ a compté des narrations (elles gardent le nom du sceau)
+create or replace function fuin.pages_gone_suivi() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from fuin.suivi_seals x
+   where x.page_id = old.id and x.source = 'joueur' and x.state = 'valide' and x.extra = 0
+     and not exists (select 1 from fuin.suivi_narrations n where n.seal_id = x.id);
+  return old;
+end $$;
+
+drop trigger if exists pages_gone_suivi on fuin.pages;
+create trigger pages_gone_suivi before delete on fuin.pages
+  for each row execute function fuin.pages_gone_suivi();
+
+-- ---------------------------------------------------------------------
 --  Suivi : fonctions internes
 -- ---------------------------------------------------------------------
 -- Narrations d'un sceau de la fiche (celles des MJ + celles comptées à la main)
@@ -3228,14 +3359,16 @@ language sql stable security definer set search_path = '' as $$
         'has_slot', exists (select 1 from fuin.slot_assignments a where a.page_id = c.page_id and a.member_id = s.member_id),
         'started_at', c.started_at,
         'narrations', fuin.suivi_seal_narrations(c),
-        'last_at', (select max(n.created_at) from fuin.suivi_narrations n where n.seal_id = c.id))
+        'last_at', (select max(n.created_at) from fuin.suivi_narrations n where n.seal_id = c.id),
+        'player_checked', exists (select 1 from fuin.masteries w join fuin.members wm on wm.id = w.member_id
+                                   where w.member_id = s.member_id and w.page_id = c.page_id and not wm.is_conclave))
         from fuin.suivi_seals c
         left join fuin.pages p on p.id = c.page_id
        where c.suivi_id = s.id and c.state = 'en_cours'),
     'validated', coalesce((
       select jsonb_agg(jsonb_build_object(
         'id', v.id, 'page_id', v.page_id, 'slug', p.slug, 'title', coalesce(p.title, v.label),
-        'validated_at', v.validated_at, 'narrations', fuin.suivi_seal_narrations(v))
+        'validated_at', v.validated_at, 'narrations', fuin.suivi_seal_narrations(v), 'source', v.source)
         order by v.validated_at nulls first, v.id)
         from fuin.suivi_seals v
         left join fuin.pages p on p.id = v.page_id
@@ -3374,9 +3507,11 @@ begin
        set member_id = p_member.id, status = 'actif', mj_id = coalesce(p_mj_id, mj_id),
            village_id = null, rank = null, updated_at = now()
      where id = v_row.id;
+    perform fuin.suivi_mastery_sync_all(p_member.id);
     return v_row.id;
   end if;
   insert into fuin.suivi(member_id, mj_id) values (p_member.id, p_mj_id) returning id into v_id;
+  perform fuin.suivi_mastery_sync_all(p_member.id);
   return v_id;
 end $$;
 
@@ -3468,6 +3603,7 @@ begin
         perform fuin.fail('FU409', v_member.display_name || ' est déjà dans le tableau.');
       end if;
       insert into fuin.suivi(member_id) values (v_member.id) returning * into s;
+      perform fuin.suivi_mastery_sync_all(v_member.id);
     else
       insert into fuin.suivi(name) values (left(btrim(p_row ->> 'name'), 80)) returning * into s;
     end if;
@@ -3619,6 +3755,8 @@ begin
   update fuin.members set village_id = coalesce(village_id, s.village_id) where id = p_member_id;
   update fuin.suivi set member_id = p_member_id, village_id = null, rank = null, updated_at = now()
    where id = s.id returning * into s;
+  perform fuin.suivi_mastery_sync_all(p_member_id);
+  perform fuin.suivi_absorb_checked(s.id);
   perform fuin.log(m, 'suivi.link', v_member.display_name, jsonb_build_object('name', s.name));
   return fuin.suivi_json(s)::json;
 end $$;
@@ -3679,8 +3817,11 @@ begin
   if not found then perform fuin.fail('FU404', 'Ligne du tableau introuvable.'); end if;
   select * into v_cur from fuin.suivi_seals where suivi_id = s.id and state = 'en_cours';
   if v_cur.id is null then perform fuin.fail('FU422', 'Aucun sceau en cours à valider.'); end if;
-  update fuin.suivi_seals set state = 'valide', validated_at = now(), validated_by = m.id
+  update fuin.suivi_seals set state = 'valide', validated_at = now(), validated_by = m.id, source = 'mj'
    where id = v_cur.id returning * into v_cur;
+  -- le joueur avait déjà coché ce sceau : sa ligne « coché par le joueur » se fond dans celle-ci
+  perform fuin.suivi_absorb_checked(s.id);
+  select * into v_cur from fuin.suivi_seals where id = v_cur.id;
   update fuin.suivi set updated_at = now() where id = s.id returning * into s;
   v_title := coalesce((select p.title from fuin.pages p where p.id = v_cur.page_id), v_cur.label);
   perform fuin.log(m, 'suivi.validate', fuin.suivi_name(s),
@@ -3702,6 +3843,7 @@ declare
   v_at    timestamptz;
   v_state text;
   v_prev  text;
+  v_confirmed boolean := false;
 begin
   m := fuin.require_conclave(p_token);
   if p_seal is null or jsonb_typeof(p_seal) <> 'object' then
@@ -3714,25 +3856,27 @@ begin
     select r.o_page_id, r.o_label into v_pid, v_label from fuin.suivi_resolve_seal(p_seal) r;
     if v_label is null then perform fuin.fail('FU422', 'Indique le sceau validé.'); end if;
     if exists (select 1 from fuin.suivi_seals y
-                where y.suivi_id = s.id and y.state = 'valide'
+                where y.suivi_id = s.id and y.state = 'valide' and y.source = 'mj'
                   and ((v_pid is not null and y.page_id = v_pid)
                        or (v_pid is null and y.page_id is null and fuin.name_key(y.label) = fuin.name_key(v_label)))) then
       perform fuin.fail('FU409', 'Ce sceau est déjà dans ses sceaux validés.');
     end if;
     v_at := coalesce(nullif(p_seal ->> 'validated_at', '')::timestamptz, now());
-    -- le même sceau était en cours (ou laissé de côté) : il est validé avec ses narrations
+    -- le même sceau était coché par le joueur, en cours ou laissé de côté : il est validé avec ses narrations
     select * into x from fuin.suivi_seals y
-     where y.suivi_id = s.id and y.state in ('en_cours', 'abandonne')
+     where y.suivi_id = s.id and (y.state in ('en_cours', 'abandonne') or (y.state = 'valide' and y.source = 'joueur'))
        and ((v_pid is not null and y.page_id = v_pid)
             or (v_pid is null and y.page_id is null and fuin.name_key(y.label) = fuin.name_key(v_label)))
-     order by (y.state = 'en_cours') desc, y.started_at desc limit 1;
+     order by (y.state = 'en_cours') desc, (y.state = 'valide') desc, y.started_at desc limit 1;
     if x.id is not null then
-      update fuin.suivi_seals set state = 'valide', validated_at = v_at, validated_by = m.id
+      update fuin.suivi_seals set state = 'valide', validated_at = v_at, validated_by = m.id, source = 'mj'
        where id = x.id returning * into x;
     else
       insert into fuin.suivi_seals(suivi_id, page_id, label, state, started_at, validated_at, validated_by)
       values (s.id, v_pid, v_label, 'valide', v_at, v_at, m.id) returning * into x;
     end if;
+    perform fuin.suivi_absorb_checked(s.id);
+    select * into x from fuin.suivi_seals where id = x.id;
     if nullif(p_seal ->> 'narrations', '') is not null then
       v_n := greatest(0, (p_seal ->> 'narrations')::integer);
       update fuin.suivi_seals
@@ -3757,6 +3901,12 @@ begin
          set extra = v_n - coalesce((select sum(n.value)::integer from fuin.suivi_narrations n where n.seal_id = x.id), 0)
        where id = x.id returning * into x;
     end if;
+    -- un MJ confirme un sceau coché par le joueur : il ne dépend plus de la coche
+    if p_seal ->> 'source' = 'mj' and x.source = 'joueur' then
+      update fuin.suivi_seals set source = 'mj', validated_by = coalesce(validated_by, m.id)
+       where id = x.id returning * into x;
+      v_confirmed := x.state = 'valide';
+    end if;
     if p_seal ? 'validated_at' and x.state = 'valide' and nullif(p_seal ->> 'validated_at', '') is not null then
       update fuin.suivi_seals set validated_at = (p_seal ->> 'validated_at')::timestamptz where id = x.id returning * into x;
     end if;
@@ -3771,13 +3921,17 @@ begin
           perform fuin.fail('FU409', 'Un autre sceau est déjà en cours : change-le d''abord.');
         end if;
         update fuin.suivi_seals
-           set state = v_state,
+           set state = v_state, source = 'mj',
                validated_at = case when v_state = 'valide' then coalesce(validated_at, now()) end,
                validated_by = case when v_state = 'valide' then coalesce(validated_by, m.id) end
          where id = x.id returning * into x;
       end if;
     end if;
-    if x.state = 'valide' and v_prev <> 'valide' then
+    if x.state = 'valide' and x.source = 'mj' then
+      perform fuin.suivi_absorb_checked(s.id);
+      select * into x from fuin.suivi_seals where id = x.id;
+    end if;
+    if x.state = 'valide' and (v_prev <> 'valide' or v_confirmed) then
       perform fuin.log(m, 'suivi.validate', fuin.suivi_name(s),
         jsonb_build_object('seal', coalesce((select p.title from fuin.pages p where p.id = x.page_id), x.label),
                            'narrations', fuin.suivi_seal_narrations(x)));
@@ -3829,6 +3983,9 @@ begin
         'state', x.state, 'narrations', fuin.suivi_seal_narrations(x), 'extra', x.extra,
         'started_at', x.started_at, 'validated_at', x.validated_at,
         'validated_by', vb.display_name,
+        'source', x.source,
+        'player_checked', exists (select 1 from fuin.masteries w join fuin.members wm on wm.id = w.member_id
+                                   where w.member_id = s.member_id and w.page_id = x.page_id and not wm.is_conclave),
         'log', coalesce((
           select json_agg(json_build_object('id', n.id, 'value', n.value, 'mj_id', n.mj_id,
                                             'mj', mm.display_name, 'created_at', n.created_at)

@@ -75,7 +75,7 @@ function DeleteButton({ pageId, title, kind, back }: { pageId: number; title: st
 /** Case « Je maîtrise ce sceau » : le shinobi coche lui-même les sceaux qu'il connaît. */
 function MasteryToggle({ pageId, slug, initial }: { pageId: number; slug: string; initial: boolean }) {
   const toast = useToast();
-  const { setMastered } = useSession();
+  const { setMastered, member } = useSession();
   const [on, setOn] = useState(initial);
   const [busy, setBusy] = useState(false);
 
@@ -104,7 +104,15 @@ function MasteryToggle({ pageId, slug, initial }: { pageId: number; slug: string
 
   return (
     <div className="mastery-row">
-      <button type="button" className={`mastery${on ? ' is-on' : ''}`} role="checkbox" aria-checked={on} onClick={() => void flip()} disabled={busy}>
+      <button
+        type="button"
+        className={`mastery${on ? ' is-on' : ''}`}
+        role="checkbox"
+        aria-checked={on}
+        onClick={() => void flip()}
+        disabled={busy}
+        title={member && !member.is_conclave ? 'Le sceau coché s’ajoute aussi à ta fiche de suivi, que seuls les MJ du Conclave consultent.' : undefined}
+      >
         <span className="mastery__box" aria-hidden="true">
           {on ? '✓' : ''}
         </span>

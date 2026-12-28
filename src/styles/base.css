@@ -639,6 +639,12 @@ option {
   background: var(--red-wash);
 }
 
+.tag--ok {
+  color: #8af0b8;
+  border-color: rgba(47, 212, 122, 0.45);
+  background: rgba(47, 212, 122, 0.08);
+}
+
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
