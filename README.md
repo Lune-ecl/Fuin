@@ -27,7 +27,9 @@ sceaux de son cercle**, et où **le Conclave** gère les comptes, les cercles, l
     les boutons « Narration validée » (+1), « Narration compte double » (+2) et « Sceau validé ». Chaque
     clic peut être annulé depuis le message qui s'affiche. « Voir celle des autres » montre les fiches des
     autres MJ avec les mêmes boutons, mais chaque action demande une confirmation. Les sceaux déjà validés
-    s'ajoutent à la main avec leur nombre de narrations.
+    s'ajoutent à la main avec leur nombre de narrations. La barre de recherche retrouve un élève par son
+    nom ou son sceau en cours dans toutes les fiches à la fois (mes élèves d'abord, puis ceux des autres
+    MJ avec leur MJ affiché et la même confirmation) ; elle reste dans l'adresse (`?q=`).
   - **Fiche d'un élève** (`/conclave/suivi/eleve/…`) : sceaux validés, narrations par sceau (historique
     daté et signé du MJ, corrigeable), sceaux laissés de côté, slots, notes des MJ. Les joueurs n'ont
     jamais accès à leur fiche ni au tableau. Les sceaux qu'un joueur coche dans « Mes sceaux maîtrisés »

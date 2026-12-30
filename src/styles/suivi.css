@@ -388,6 +388,38 @@
 }
 
 /* ---------- fiches des MJ ---------- */
+/* onglets et recherche sur une même ligne */
+.mj-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 4px 0 18px;
+}
+
+.mj-tools .seg--big {
+  margin: 0;
+}
+
+.mj-tools__search {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.mj-search {
+  display: grid;
+  gap: 10px;
+}
+
+.mj-search__title {
+  margin: 12px 0 0;
+  font: 700 11px var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+
 .mj-head {
   display: flex;
   align-items: center;
@@ -1027,6 +1059,11 @@
 }
 
 @media (max-width: 640px) {
+  .mj-tools__search {
+    max-width: none;
+    flex-basis: 100%;
+  }
+
   .srow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:

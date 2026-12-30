@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { api, type SuiviOptions, type SuiviRow } from '../../lib/api';
-import { formatDate, timeAgo } from '../../lib/format';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, type SuiviMj as SuiviMjInfo, type SuiviOptions, type SuiviRow } from '../../lib/api';
+import { formatDate, normalize, timeAgo } from '../../lib/format';
 import { Empty, ErrorState, Loader, useToast } from '../../components/ui';
 import {
   AddValidatedModal,
@@ -38,12 +38,15 @@ function MjRow({
   actions,
   guard,
   onAddValidated,
+  showMj,
 }: {
   row: SuiviRow;
   options: SuiviOptions;
   actions: ReturnType<typeof useSuiviActions>;
   guard: Guard;
   onAddValidated: () => void;
+  /** affiche le MJ de l'élève (résultats de recherche hors de ma fiche) */
+  showMj?: SuiviMjInfo | null | false;
 }) {
   const [editing, setEditing] = useState(false);
   const busy = actions.busy === row.id;
@@ -57,6 +60,7 @@ function MjRow({
           {row.name}
         </Link>
         <span className="mj-row__tags">
+          {showMj !== undefined && showMj !== false && <MjPill mj={showMj} />}
           <VillagePill village={village} />
           {row.rank != null && <span className="rank-tag">Cercle {row.rank}</span>}
           {row.status !== 'actif' && <StatusPill status={row.status} />}
@@ -163,6 +167,14 @@ export default function SuiviMj() {
   const toast = useToast();
   const [mode, setMode] = useState<'mine' | 'others'>('mine');
   const [other, setOther] = useState<string | null>(null);
+  // recherche gardée dans l'adresse : elle reste après un passage par la fiche d'un élève
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const setQ = (v: string) => setParams(v ? { q: v } : {}, { replace: true });
+  const pickMode = (m: 'mine' | 'others') => {
+    setMode(m);
+    if (q) setQ('');
+  };
   const [showOff, setShowOff] = useState(false);
   const [adding, setAdding] = useState<SuiviRow | null>(null);
 
@@ -192,6 +204,13 @@ export default function SuiviMj() {
   const guard: Guard = mode === 'mine' ? null : { mjName: targetMj?.name ?? null };
   const inProgress = list.filter((r) => r.current).length;
 
+  // recherche dans toutes les fiches : mes élèves d'abord, puis ceux des autres MJ (avec confirmation)
+  const nq = normalize(q.trim());
+  const hits = nq ? rows.filter((r) => normalize(`${r.name} ${r.current?.title ?? ''}`).includes(nq)) : [];
+  const hitsMine = sortForMj(hits.filter((r) => r.mj_id === me), options);
+  const hitsOthers = sortForMj(hits.filter((r) => r.mj_id !== me), options);
+  const mjOf = (r: SuiviRow) => options.mjs.find((m) => m.id === r.mj_id) ?? null;
+
   return (
     <div className="console console--wide">
       <SuiviHead
@@ -199,16 +218,80 @@ export default function SuiviMj() {
         text="Chaque MJ valide ici les narrations et les sceaux de ses élèves. Les joueurs n’ont jamais accès à leur fiche."
       />
 
-      <div className="seg seg--big" role="tablist" aria-label="Quelle fiche">
-        <button type="button" role="tab" aria-selected={mode === 'mine'} className={`seg__btn${mode === 'mine' ? ' is-on' : ''}`} onClick={() => setMode('mine')}>
-          Voir ma fiche
-        </button>
-        <button type="button" role="tab" aria-selected={mode === 'others'} className={`seg__btn${mode === 'others' ? ' is-on' : ''}`} onClick={() => setMode('others')}>
-          Voir celle des autres
-        </button>
+      <div className="mj-tools">
+        <div className="seg seg--big" role="tablist" aria-label="Quelle fiche">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!nq && mode === 'mine'}
+            className={`seg__btn${!nq && mode === 'mine' ? ' is-on' : ''}`}
+            onClick={() => pickMode('mine')}
+          >
+            Voir ma fiche
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!nq && mode === 'others'}
+            className={`seg__btn${!nq && mode === 'others' ? ' is-on' : ''}`}
+            onClick={() => pickMode('others')}
+          >
+            Voir celle des autres
+          </button>
+        </div>
+        <input
+          className="input-search mj-tools__search"
+          type="search"
+          placeholder="Retrouver un élève ou un sceau en cours…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+          aria-label="Retrouver un élève dans toutes les fiches des MJ"
+        />
       </div>
 
-      {mode === 'mine' ? (
+      {nq ? (
+        <section className="mj-search" aria-live="polite">
+          {hits.length === 0 ? (
+            <Empty glyph="師">Personne ne correspond à « {q.trim()} », dans aucune fiche.</Empty>
+          ) : (
+            <>
+              <p className="muted small">
+                {hits.length} élève{hits.length > 1 ? 's' : ''} pour « {q.trim()} », toutes fiches confondues. Échap pour revenir aux fiches.
+              </p>
+              {hitsMine.length > 0 && (
+                <>
+                  <h2 className="mj-search__title">Mes élèves · {hitsMine.length}</h2>
+                  <div className="mj-list">
+                    {hitsMine.map((r) => (
+                      <MjRow key={r.id} row={r} options={options} actions={actions} guard={null} onAddValidated={() => setAdding(r)} />
+                    ))}
+                  </div>
+                </>
+              )}
+              {hitsOthers.length > 0 && (
+                <>
+                  <h2 className="mj-search__title">Chez les autres MJ · {hitsOthers.length}</h2>
+                  <p className="muted small">Chaque narration ou validation te demande confirmation, pour ne pas te tromper d’élève.</p>
+                  <div className="mj-list">
+                    {hitsOthers.map((r) => (
+                      <MjRow
+                        key={r.id}
+                        row={r}
+                        options={options}
+                        actions={actions}
+                        guard={{ mjName: mjOf(r)?.name ?? null }}
+                        showMj={mjOf(r)}
+                        onAddValidated={() => setAdding(r)}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      ) : mode === 'mine' ? (
         <section className="panel mj-head">
           <div>
             <h2 className="panel__title">
@@ -259,7 +342,7 @@ export default function SuiviMj() {
         </section>
       )}
 
-      {visible.length === 0 ? (
+      {nq ? null : visible.length === 0 ? (
         <Empty glyph="師">
           {mode === 'mine'
             ? 'Aucun élève ne t’est attribué. Choisis-toi comme MJ dans le tableau de suivi.'
@@ -272,7 +355,7 @@ export default function SuiviMj() {
           ))}
         </div>
       )}
-      {off > 0 && (
+      {!nq && off > 0 && (
         <p className="mj-off">
           <button type="button" className="link-btn" onClick={() => setShowOff((v) => !v)}>
             {showOff ? 'Masquer' : 'Afficher'} les inactifs ({off})
